@@ -2,6 +2,7 @@ import { HttpError } from '@/shared/api';
 
 /** Why a password sign-in, registration or reset was refused, as the Identity API reports it. */
 export type SignInFailure =
+  | 'captcha_failed'
   | 'email_taken'
   | 'invalid_credentials'
   | 'invalid_input'
@@ -13,6 +14,7 @@ export type SignInFailure =
   | 'weak_password';
 
 const knownFailures: readonly SignInFailure[] = [
+  'captcha_failed',
   'email_taken',
   'invalid_credentials',
   'invalid_input',

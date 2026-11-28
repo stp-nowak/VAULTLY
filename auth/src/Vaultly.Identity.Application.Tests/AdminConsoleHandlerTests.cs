@@ -305,6 +305,7 @@ public sealed class AdminConsoleHandlerTests
             new ClientRegistry(Microsoft.Extensions.Options.Options.Create(_identityOptions)),
             [],
             IdentityUseCaseHandlerTests.NoDisabledMethods(),
+            new FakeCaptcha(),
             Clock());
 
         var result = await handler.Handle(new GetAuthorizationRequestQuery(id), CancellationToken.None);

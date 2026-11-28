@@ -13,6 +13,7 @@ public enum ApiError
     LastAdmin,
     LastSignInMethod,
     ResetLinkInvalid,
+    CaptchaFailed,
 }
 
 /// <summary>Body of an API error response.</summary>

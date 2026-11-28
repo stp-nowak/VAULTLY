@@ -321,6 +321,11 @@ sequenceDiagram
 - Both endpoints are also rate-limited per client address (20 per minute). The client address comes from
   `X-Forwarded-For` of the trusted proxies (`ForwardedHeaders:KnownNetworks`; loopback always), so behind the login
   UI's nginx or Vite proxy it is the browser's, not the proxy's.
+- Registration needs a solved **CAPTCHA** (Cloudflare Turnstile). The login UI renders the widget with the site key
+  from `GET /api/authorization-requests/{id}` (`captchaSiteKey`) and sends its token as `captchaToken`; the Identity
+  service checks it with Cloudflare (`siteverify`, with the client address) before anything else and answers
+  `400 captcha_failed` when it is missing, used or not solved, or when Cloudflare cannot be reached (fail closed).
+  Tokens work once, so the UI resets the widget after every failed attempt.
 - Registration rejects an email that already has an account (`409 email_taken`). Accounts created with a password are
   **unverified** (there is no email verification yet). If someone later signs in with a provider that verified the
   same email, the Identity service removes the password from that account and ends its sessions before linking the
@@ -420,6 +425,7 @@ stateDiagram-v2
 | Password guessing | 5 wrong passwords in a row pause that source (known device or client address) for 15 min; per-address rate limit on the password endpoints | `SignInThrottle`, `SignInWithPasswordHandler`, `PasswordEndpoints` |
 | Locking the owner out by guessing wrong on purpose | Failures count per source: a known device (`vaultly_device` cookie) is never paused by failures from elsewhere; device tokens are always issued, never adopted | `KnownDevice`, `DeviceRecognition`, `DeviceCookie` |
 | Spoofed client address | `X-Forwarded-For` is honoured only from configured proxy networks (and loopback) | `TrustedProxies`, `UseForwardedHeaders` |
+| Bots creating accounts | Cloudflare Turnstile token checked server-side before registration, fail closed; per-address rate limit | `ICaptchaVerifier`, `TurnstileCaptchaVerifier`, `RegisterWithPasswordHandler` |
 | Account enumeration through sign-in | One answer (`invalid_credentials`) and the same hashing work for every failure | `SignInWithPasswordHandler`, `IPasswordHasher.VerifyWithoutAccount` |
 | Taking over an account through password reset | Single-use 256-bit token, only its hash stored, 30 min, only the newest link valid; the owner can cancel it from the email; reset ends every session | `PasswordReset`, `ResetPasswordHandler` |
 | Account enumeration or mail flooding through password reset | Same 202 and message for every email; mail sent in the background; one mail per minute per account; per-address rate limit | `RequestPasswordResetHandler`, `PasswordReset.AllowsAnotherAt`, `PasswordEndpoints` |
@@ -462,6 +468,7 @@ stateDiagram-v2
 | `Identity:PasswordResetTtlMinutes` | auth | 30 | How long an emailed reset link works |
 | `ForwardedHeaders:KnownNetworks` | auth | empty (loopback only) | Proxy networks (CIDR) whose `X-Forwarded-For` gives the client address for throttles and rate limits. Docker: `172.16.0.0/12` (the Compose network of the login UI's nginx) |
 | `Smtp:Host`, `Smtp:Port`, `Smtp:UseStartTls`, `Smtp:Username`, `Smtp:Password`, `Smtp:FromAddress`, `Smtp:FromName` | auth | empty host (= no emails, logged); Development: `localhost:1025` without TLS | Mail server for reset emails; password only via environment. Docker: Mailpit (`http://localhost:8025`) |
+| `Captcha:SiteKey`, `Captcha:SecretKey` | auth | required (startup fails without them); Development: Cloudflare's always-pass test keys | Cloudflare Turnstile keys for registration; secret only via environment (`Captcha__SecretKey`) |
 | `Identity:BootstrapAdmin:Email` | auth | empty | First admin, applied at startup only while no admin exists. Docker: `BOOTSTRAP_ADMIN_EMAIL` in `auth/.env` |
 | `Identity:BootstrapAdmin:Password` | auth | empty | Optional password for that admin when it has none (environment only). Docker: `BOOTSTRAP_ADMIN_PASSWORD` |
 | `Auth:IdentityBaseUrl`, `Auth:ClientId`, `Auth:ClientSecret` | web API | – | Secret only via environment (`Auth__ClientSecret`) |

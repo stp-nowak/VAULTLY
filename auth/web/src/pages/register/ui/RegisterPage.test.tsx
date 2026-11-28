@@ -1,7 +1,7 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { navigateToUrl } from '@/shared/lib';
 import { renderRoute, server } from '@/shared/test';
@@ -13,10 +13,20 @@ vi.mock('@/shared/lib', async (importOriginal) => ({
   navigateToUrl: vi.fn(),
 }));
 
+const turnstile = {
+  remove: vi.fn(),
+  render: vi.fn((_container: HTMLElement, options: { callback: (token: string) => void; sitekey: string }) => {
+    options.callback(`token-${turnstile.render.mock.calls.length}`);
+    return 'widget-1';
+  }),
+  reset: vi.fn(),
+};
+
 function respondWith(overrides: Record<string, unknown> = {}) {
   server.use(
     http.get('*/api/authorization-requests/:id', () =>
       HttpResponse.json({
+        captchaSiteKey: 'site-key',
         clientName: 'Vaultly',
         id: '8f1c',
         passwordSignIn: true,
@@ -42,6 +52,12 @@ function renderRegister() {
 describe('RegisterPage', () => {
   beforeEach(() => {
     vi.mocked(navigateToUrl).mockClear();
+    vi.clearAllMocks();
+    vi.stubGlobal('turnstile', turnstile);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
   });
 
   it('creates the account and leaves for the app', async () => {
@@ -63,7 +79,40 @@ describe('RegisterPage', () => {
     await vi.waitFor(() =>
       expect(navigateToUrl).toHaveBeenCalledWith('https://app.test/api/auth/callback?code=c&state=s'),
     );
-    expect(sent).toEqual({ email: 'ada@example.com', name: 'Ada Lovelace', password: 'correct horse battery staple' });
+    expect(sent).toEqual({
+      captchaToken: 'token-1',
+      email: 'ada@example.com',
+      name: 'Ada Lovelace',
+      password: 'correct horse battery staple',
+    });
+    expect(turnstile.render).toHaveBeenCalledWith(
+      expect.any(HTMLElement),
+      expect.objectContaining({ sitekey: 'site-key' }),
+    );
+  });
+
+  it('asks for a new check when the server refuses the CAPTCHA', async () => {
+    respondWith();
+    server.use(
+      http.post('*/api/authorization-requests/:id/registration', () =>
+        HttpResponse.json({ error: 'captcha_failed' }, { status: 400 }),
+      ),
+    );
+    await renderRegister();
+
+    await fillIn();
+
+    expect(await screen.findByRole('alert')).toHaveTextContent("We couldn't confirm you're human. Please try again.");
+    expect(turnstile.reset).toHaveBeenCalledWith('widget-1');
+    expect(screen.getByRole('button', { name: 'Create account' })).toBeDisabled();
+  });
+
+  it('keeps the button disabled until the check is solved', async () => {
+    turnstile.render.mockImplementationOnce(() => 'widget-1');
+    respondWith();
+    await renderRegister();
+
+    expect(await screen.findByRole('button', { name: 'Create account' })).toBeDisabled();
   });
 
   it('suggests signing in when the email already has an account', async () => {

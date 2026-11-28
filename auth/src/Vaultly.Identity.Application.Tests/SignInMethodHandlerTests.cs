@@ -142,6 +142,7 @@ public sealed class SignInMethodHandlerTests
             new ClientRegistry(Microsoft.Extensions.Options.Options.Create(new IdentityOptions())),
             [Provider("google", true), Provider("github", true), Provider("gitlab", false)],
             settings.Object,
+            new FakeCaptcha(),
             Clock());
 
         var result = await handler.Handle(new GetAuthorizationRequestQuery(id), CancellationToken.None);

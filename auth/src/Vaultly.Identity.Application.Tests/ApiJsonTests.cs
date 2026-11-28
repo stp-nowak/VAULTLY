@@ -21,7 +21,7 @@ public sealed class ApiJsonTests
     [TestCase(AuthorizationRequestStatus.Completed, "completed")]
     public void AuthorizationRequestStatus_IsWrittenAsTheNameTheLoginUiExpects(AuthorizationRequestStatus status, string expected)
     {
-        using var document = Serialize(new AuthorizationRequestDto(Guid.Empty, "Vaultly", status, [], PasswordSignIn: true));
+        using var document = Serialize(new AuthorizationRequestDto(Guid.Empty, "Vaultly", status, [], PasswordSignIn: true, CaptchaSiteKey: null));
 
         Assert.Multiple(() =>
         {

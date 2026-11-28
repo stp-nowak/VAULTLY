@@ -13,7 +13,7 @@
 | URL | Page | What it shows |
 |---|---|---|
 | `/login?request=<id>` | `pages/login` | Loads the authorization request; `pending` → "Sign in to {clientName}" + one "Continue with {name}" button per provider (full-page navigation to `startUrl`). Missing `request`, 404, `expired` or `completed` → "This sign-in link is no longer valid…". Loading → "Loading…"; network/5xx → "We couldn't load the sign-in page…". |
-| `/register?request=<id>` | `pages/register` | "Create your {clientName} account": name, email and password (`features/register-with-password`), link back to sign-in. Notices as on `/login`; password sign-in switched off → "not available". |
+| `/register?request=<id>` | `pages/register` | "Create your {clientName} account": name, email and password plus a Cloudflare Turnstile check (`features/register-with-password`, `TurnstileWidget`; "Create account" stays disabled until it is solved and the check resets after every failed attempt), link back to sign-in. Notices as on `/login`; password sign-in switched off → "not available". |
 | `/forgot-password?request=<id>` | `pages/forgot-password` | "Forgot your password?": email form (`features/request-password-reset`); afterwards always "If an account with that email exists, we've sent it a link…" (never reveals whether it exists). "Back to sign in" when there is a `request`. Linked from `/login` below the password form. |
 | `/reset-password?token=<t>&request=<id>` | `pages/reset-password` | Lands from the reset email: new password form (`features/reset-password`), then "Your password was changed…" + "Sign in" (`/login?request=<id>`) or "Go back to the app and sign in." No `token` → "not valid" + link to ask again. |
 | `/cancel-password-reset?token=<t>` | `pages/cancel-password-reset` | "Didn't ask to reset your password?" + button (`features/cancel-password-reset`); cancels only on the button press (mail scanners open links). |
@@ -38,10 +38,13 @@ ids such as `8e10` into numbers.
 ```
 
 - `status`: `"pending" | "expired" | "completed"`; unknown id → HTTP 404 (treated as an invalid link).
+- `captchaSiteKey`: public key of the Turnstile widget on `/register`, sent with `passwordSignIn`; without it
+  registering is shown as unavailable. The widget's script loads from `https://challenges.cloudflare.com`, keep it
+  allowed if a Content-Security-Policy is ever added.
 - `passwordSignIn`: `/login` then shows the email and password form (`features/sign-in-with-password`) and a link to
   `/register`. A pending request without providers and without `passwordSignIn` shows "Signing in is not available".
 - `POST /api/authorization-requests/{id}/password-sign-in` `{ email, password }` and `…/registration`
-  `{ name, email, password }` → `{ redirectUrl }` (absolute http(s), checked by `parseSignInResponse`; the browser
+  `{ name, email, password, captchaToken }` → `{ redirectUrl }` (absolute http(s), checked by `parseSignInResponse`; the browser
   navigates there). Errors `{ error }` are mapped to messages per feature (`signInFailureOf`); a failed sign-in never
   says whether the account exists.
 - `startUrl` must be a same-origin path (`/…`); anything else is rejected by the parser.

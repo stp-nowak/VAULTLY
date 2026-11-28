@@ -2,6 +2,7 @@ using Vaultly.Core.Messaging;
 using Vaultly.Identity.Application.Common;
 using Vaultly.Identity.Application.Features.ExternalLogin;
 using Vaultly.Identity.Application.Features.SignInMethods;
+using Vaultly.Identity.Application.Security;
 using Vaultly.Identity.Domain.AuthorizationRequests.Clients;
 using Vaultly.Identity.Domain.SignInMethods;
 
@@ -15,6 +16,7 @@ public sealed class GetAuthorizationRequestHandler(
     IClientRegistry clientRegistry,
     IEnumerable<IExternalOAuthProvider> providers,
     ISignInSettingsReadService signInSettingsReadService,
+    ICaptchaVerifier captchaVerifier,
     TimeProvider clock) : IQueryHandler<GetAuthorizationRequestQuery, AuthorizationRequestDto?>
 {
     public const string ConsoleDisplayName = "Vaultly Admin";
@@ -23,6 +25,7 @@ public sealed class GetAuthorizationRequestHandler(
     private readonly IClientRegistry _clientRegistry = clientRegistry;
     private readonly IReadOnlyList<IExternalOAuthProvider> _providers = providers.ToList();
     private readonly ISignInSettingsReadService _signInSettingsReadService = signInSettingsReadService;
+    private readonly ICaptchaVerifier _captchaVerifier = captchaVerifier;
     private readonly TimeProvider _clock = clock;
 
     public async Task<AuthorizationRequestDto?> Handle(GetAuthorizationRequestQuery request, CancellationToken cancellationToken)
@@ -40,16 +43,18 @@ public sealed class GetAuthorizationRequestHandler(
         var clientName = ResolveClientName(model.ClientId);
         if (status != AuthorizationRequestStatus.Pending)
         {
-            return new AuthorizationRequestDto(model.Id, clientName, status, [], PasswordSignIn: false);
+            return new AuthorizationRequestDto(model.Id, clientName, status, [], PasswordSignIn: false, CaptchaSiteKey: null);
         }
 
         var disabled = await _signInSettingsReadService.GetDisabledMethodsAsync(cancellationToken);
+        var passwordSignIn = !disabled.Contains(SignInMethod.Password.Value);
         return new AuthorizationRequestDto(
             model.Id,
             clientName,
             status,
             UsableProviders(model.Id, disabled),
-            PasswordSignIn: !disabled.Contains(SignInMethod.Password.Value));
+            passwordSignIn,
+            passwordSignIn ? _captchaVerifier.SiteKey : null);
     }
 
     private List<LoginProviderDto> UsableProviders(Guid requestId, IReadOnlySet<string> disabled)

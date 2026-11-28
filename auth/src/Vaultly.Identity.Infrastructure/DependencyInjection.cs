@@ -20,6 +20,7 @@ using Vaultly.Identity.Domain.SignInMethods;
 using Vaultly.Identity.Domain.SignInThrottles;
 using Vaultly.Identity.Domain.Users;
 using Vaultly.Identity.Infrastructure.AuthorizationRequests;
+using Vaultly.Identity.Infrastructure.Captcha;
 using Vaultly.Identity.Infrastructure.Email;
 using Vaultly.Identity.Infrastructure.ExternalLogin;
 using Vaultly.Identity.Infrastructure.KnownDevices;
@@ -79,6 +80,12 @@ public static class DependencyInjection
         services.AddSingleton<IEmailQueue>(provider => provider.GetRequiredService<ChannelEmailQueue>());
         services.AddSingleton<IEmailSender, SmtpEmailSender>();
         services.AddHostedService<EmailDeliveryService>();
+
+        services.AddOptions<CaptchaOptions>()
+            .Bind(configuration.GetSection(CaptchaOptions.SectionName))
+            .Validate(captcha => captcha.IsConfigured, "Captcha:SiteKey and Captcha:SecretKey are required.")
+            .ValidateOnStart();
+        services.AddScoped<ICaptchaVerifier, TurnstileCaptchaVerifier>();
 
         return services;
     }

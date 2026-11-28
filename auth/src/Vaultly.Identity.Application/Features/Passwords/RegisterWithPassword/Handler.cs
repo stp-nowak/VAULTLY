@@ -25,6 +25,7 @@ public sealed class RegisterWithPasswordHandler(
     IKnownDeviceRepository knownDeviceRepository,
     ISignInSettingsRepository signInSettingsRepository,
     IUnitOfWork unitOfWork,
+    ICaptchaVerifier captchaVerifier,
     IPasswordHasher passwordHasher,
     ITokenGenerator tokenGenerator,
     ITokenHasher tokenHasher,
@@ -38,6 +39,7 @@ public sealed class RegisterWithPasswordHandler(
     private readonly IKnownDeviceRepository _knownDeviceRepository = knownDeviceRepository;
     private readonly ISignInSettingsRepository _signInSettingsRepository = signInSettingsRepository;
     private readonly IUnitOfWork _unitOfWork = unitOfWork;
+    private readonly ICaptchaVerifier _captchaVerifier = captchaVerifier;
     private readonly IPasswordHasher _passwordHasher = passwordHasher;
     private readonly ITokenGenerator _tokenGenerator = tokenGenerator;
     private readonly ITokenHasher _tokenHasher = tokenHasher;
@@ -48,6 +50,10 @@ public sealed class RegisterWithPasswordHandler(
     public async Task<AuthCallbackResult> Handle(RegisterWithPasswordCommand request, CancellationToken cancellationToken)
     {
         await SignInMethodGuard.EnsurePasswordUsableAsync(_signInSettingsRepository, cancellationToken);
+        if (!await _captchaVerifier.VerifyAsync(request.CaptchaToken, request.IpAddress, cancellationToken))
+        {
+            throw PasswordSignInException.CaptchaNotSolved();
+        }
 
         var now = _clock.GetUtcNow();
         var authorizationRequest = await _authorizationRequestRepository.GetByIdAsync(

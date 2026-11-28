@@ -124,6 +124,7 @@ public static class PasswordEndpoints
                 body.Name ?? string.Empty,
                 body.Email ?? string.Empty,
                 body.Password ?? string.Empty,
+                body.CaptchaToken,
                 UserAgent(context),
                 IpAddress(context),
                 DeviceCookie.Read(context.Request)),
@@ -145,6 +146,10 @@ public static class PasswordEndpoints
         catch (PasswordSignInException ex) when (ex.Failure == PasswordSignInFailure.EmailTaken)
         {
             return Results.Conflict(new ApiErrorResponse(ApiError.EmailTaken));
+        }
+        catch (PasswordSignInException ex) when (ex.Failure == PasswordSignInFailure.CaptchaFailed)
+        {
+            return Results.BadRequest(new ApiErrorResponse(ApiError.CaptchaFailed));
         }
         catch (PasswordSignInException)
         {
@@ -175,8 +180,11 @@ public static class PasswordEndpoints
     /// <summary>Body of <c>…/password-sign-in</c>.</summary>
     public sealed record PasswordSignInRequest(string? Email, string? Password);
 
-    /// <summary>Body of <c>…/registration</c>.</summary>
-    public sealed record RegistrationRequest(string? Name, string? Email, string? Password);
+    /// <summary>Body of <c>…/registration</c>; <see cref="CaptchaToken"/> comes from the login UI's CAPTCHA widget.</summary>
+    public sealed record RegistrationRequest(string? Name, string? Email, string? Password, string? CaptchaToken)
+    {
+        public override string ToString() => nameof(RegistrationRequest);
+    }
 
     /// <summary>Body of <c>/api/password-reset/requests</c>; <see cref="Request"/> is the sign-in to return to.</summary>
     public sealed record PasswordResetRequest(string? Email, string? Request);
