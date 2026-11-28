@@ -45,7 +45,8 @@ public sealed class EmailDeliveryServiceTests
         await CreateService(new SmtpOptions()).DeliverAsync(Mail, CancellationToken.None);
 
         _sender.Verify(x => x.SendAsync(It.IsAny<EmailMessage>(), It.IsAny<CancellationToken>()), Times.Never);
-        Assert.That(_log.Rendered, Has.Some.Contains("not configured").And.All.Not.Contains("secret"));
+        Assert.That(_log.Rendered, Has.Some.Contains("not configured"));
+        Assert.That(_log.Logged, Has.All.Not.Contains("secret"));
     }
 
     [Test]
@@ -58,7 +59,19 @@ public sealed class EmailDeliveryServiceTests
         Assert.Multiple(() =>
         {
             Assert.That(_log.Events.Single(x => x.Level == LogEventLevel.Error).Exception, Is.InstanceOf<IOException>());
-            Assert.That(_log.Rendered, Has.All.Not.Contains("secret"));
+            Assert.That(_log.Logged, Has.All.Not.Contains("secret"));
+        });
+    }
+
+    [Test]
+    public async Task Deliver_WhenSmtpIsConfigured_LogsOnlyTheSubject()
+    {
+        await CreateService(new SmtpOptions { Host = "smtp.test" }).DeliverAsync(Mail, CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(_log.Rendered, Has.Some.Contains("Reset your Vaultly password"));
+            Assert.That(_log.Logged, Has.All.Not.Contains("secret").And.All.Not.Contains("ada@example.com"));
         });
     }
 
@@ -84,6 +97,9 @@ public sealed class EmailDeliveryServiceTests
         public List<LogEvent> Events { get; } = [];
 
         public IEnumerable<string> Rendered => Events.Select(x => x.RenderMessage());
+
+        /// <summary>The rendered messages and every structured property, as log sinks would store them.</summary>
+        public IEnumerable<string> Logged => Rendered.Concat(Events.SelectMany(x => x.Properties.Values.Select(v => v.ToString())));
 
         public void Emit(LogEvent logEvent) => Events.Add(logEvent);
     }

@@ -30,19 +30,18 @@ internal sealed class EmailDeliveryService(
     {
         if (!_options.IsConfigured)
         {
-            _logger.Warning("Email not sent, SMTP is not configured: {Message}", message);
+            _logger.Warning("Email {Subject} not sent, SMTP is not configured", message.Subject);
             return;
         }
 
         try
         {
             await _sender.SendAsync(message, cancellationToken);
-            _logger.Information("Sent {Message}", message);
+            _logger.Information("Sent the email {Subject}", message.Subject);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            // Only the message's ToString: its body holds secrets such as reset links.
-            _logger.Error(ex, "Failed to send {Message}", message);
+            _logger.Error(ex, "Failed to send the email {Subject}", message.Subject);
         }
     }
 }
