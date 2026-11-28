@@ -25,7 +25,7 @@ internal sealed class ChannelEmailQueue(ILogger logger) : IEmailQueue
     {
         if (!_channel.Writer.TryWrite(message))
         {
-            _logger.Error("Email queue is full, dropped {Message}", message);
+            _logger.Error("Email queue is full, dropped the email {Subject}", message.Subject);
         }
     }
 }
