@@ -1,8 +1,23 @@
 root = true
 
+# Rules for every project in the repository: dotnet format applies the C# sections, Prettier reads the
+# indentation of the others (its own options are in .prettierrc.json).
+
 # All files
 [*]
 indent_style = space
+charset = utf-8
+trim_trailing_whitespace = true
+insert_final_newline = true
+
+[*.{ts,tsx,js,mjs,cjs,css,html}]
+indent_size = 2
+
+[*.{yml,yaml}]
+indent_size = 2
+
+[*.md]
+trim_trailing_whitespace = false
 
 # Xml files
 [*.xml]
@@ -28,8 +43,6 @@ indent_size = 2
 indent_size = 4
 tab_width = 4
 
-# New line preferences
-insert_final_newline = false
 
 #### .NET Coding Conventions ####
 [*.{cs,vb}]
