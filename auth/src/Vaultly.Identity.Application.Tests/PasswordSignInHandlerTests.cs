@@ -50,6 +50,7 @@ public sealed class PasswordSignInHandlerTests
     private InMemoryKnownDevices _devices = null!;
     private AuthorizationRequest _request = null!;
     private Session? _startedSession;
+    private FakeCaptcha _captcha = null!;
 
     [SetUp]
     public void SetUp()
@@ -68,6 +69,7 @@ public sealed class PasswordSignInHandlerTests
         _requests.Setup(x => x.GetByIdAsync(_request.Id, It.IsAny<CancellationToken>())).ReturnsAsync(_request);
         _sessions.Setup(x => x.Add(It.IsAny<Session>())).Callback<Session>(x => _startedSession = x);
         _startedSession = null;
+        _captcha = new FakeCaptcha();
     }
 
     [Test]
@@ -231,6 +233,27 @@ public sealed class PasswordSignInHandlerTests
     }
 
     [Test]
+    public async Task Register_ChecksTheCaptchaWithTheClientAddress()
+    {
+        await CreateRegisterHandler().Handle(Register("Ada", "ada@example.com"), CancellationToken.None);
+
+        Assert.That(_captcha.Checked, Is.EqualTo(new[] { ("captcha-token", "203.0.113.7") }));
+    }
+
+    [Test]
+    public void Register_WithAnUnsolvedCaptcha_RefusesBeforeLookingAtTheAccount()
+    {
+        _captcha = new FakeCaptcha(solved: false);
+
+        var ex = Assert.ThrowsAsync<PasswordSignInException>(() => CreateRegisterHandler().Handle(Register("Ada", "ada@example.com"), CancellationToken.None));
+
+        Assert.That(ex!.Failure, Is.EqualTo(PasswordSignInFailure.CaptchaFailed));
+        _users.Verify(x => x.GetByEmailAsync(It.IsAny<EmailAddress>(), It.IsAny<CancellationToken>()), Times.Never);
+        _users.Verify(x => x.Add(It.IsAny<User>()), Times.Never);
+        _unitOfWork.Verify(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Test]
     public void Register_WithAnEmailInUse_RefusesWithoutCreatingAUser()
     {
         UserWithPassword();
@@ -244,7 +267,7 @@ public sealed class PasswordSignInHandlerTests
     [Test]
     public void Register_WithAWeakPassword_Throws()
         => Assert.ThrowsAsync<WeakPasswordException>(() => CreateRegisterHandler().Handle(
-            new RegisterWithPasswordCommand(_request.Id.Value, "Ada", "ada@example.com", "short", null, null),
+            new RegisterWithPasswordCommand(_request.Id.Value, "Ada", "ada@example.com", "short", "captcha-token", null, null),
             CancellationToken.None));
 
     [Test]
@@ -255,7 +278,7 @@ public sealed class PasswordSignInHandlerTests
         _requests.Setup(x => x.GetByIdAsync(expired.Id, It.IsAny<CancellationToken>())).ReturnsAsync(expired);
 
         Assert.ThrowsAsync<AuthorizationRequestExpiredException>(() => CreateRegisterHandler().Handle(
-            new RegisterWithPasswordCommand(expired.Id.Value, "Ada", "ada@example.com", GoodPassword, null, null),
+            new RegisterWithPasswordCommand(expired.Id.Value, "Ada", "ada@example.com", GoodPassword, "captcha-token", null, null),
             CancellationToken.None));
     }
 
@@ -302,10 +325,14 @@ public sealed class PasswordSignInHandlerTests
             .ReturnsAsync(switchedOff ? new HashSet<string> { "password" } : new HashSet<string>());
 
         var result = await new GetAuthorizationRequestHandler(
-                requests.Object, new ClientRegistry(Options()), [], settings.Object, Clock())
+                requests.Object, new ClientRegistry(Options()), [], settings.Object, new FakeCaptcha(), Clock())
             .Handle(new GetAuthorizationRequestQuery(id), CancellationToken.None);
 
-        Assert.That(result!.PasswordSignIn, Is.EqualTo(expected));
+        Assert.Multiple(() =>
+        {
+            Assert.That(result!.PasswordSignIn, Is.EqualTo(expected));
+            Assert.That(result.CaptchaSiteKey, Is.EqualTo(expected ? FakeCaptcha.Key : null));
+        });
     }
 
     private User UserWithPassword()
@@ -339,14 +366,14 @@ public sealed class PasswordSignInHandlerTests
         }
     }
 
-    private RegisterWithPasswordCommand Register(string name, string email) => new(_request.Id.Value, name, email, GoodPassword, null, null);
+    private RegisterWithPasswordCommand Register(string name, string email) => new(_request.Id.Value, name, email, GoodPassword, "captcha-token", null, "203.0.113.7");
 
     private SignInWithPasswordHandler CreateSignInHandler()
         => new(_requests.Object, _users.Object, _sessions.Object, _devices, _throttles, _settings.Object, _unitOfWork.Object, Hasher,
             _tokenGenerator.Object, TokenHasher(), Clock(), Options(), Logger());
 
     private RegisterWithPasswordHandler CreateRegisterHandler()
-        => new(_requests.Object, _users.Object, _sessions.Object, _devices, _settings.Object, _unitOfWork.Object, Hasher,
+        => new(_requests.Object, _users.Object, _sessions.Object, _devices, _settings.Object, _unitOfWork.Object, _captcha, Hasher,
             _tokenGenerator.Object, TokenHasher(), Clock(), Options(), Logger());
 
     private static IOptions<IdentityOptions> Options()

@@ -29,7 +29,10 @@ export function RegisterPage() {
   const { request: requestId } = registerRoute.useSearch();
   const query = useQuery({ ...authorizationRequestQueryOptions(requestId ?? ''), enabled: requestId !== undefined });
   const state = resolveSignInState(requestId !== undefined, query);
-  const request = state.kind === 'ready' && state.request.passwordSignIn ? state.request : null;
+  const request =
+    state.kind === 'ready' && state.request.passwordSignIn && state.request.captchaSiteKey !== null
+      ? { ...state.request, captchaSiteKey: state.request.captchaSiteKey }
+      : null;
   const notice = notices[state.kind === 'ready' ? 'unavailable' : state.kind];
 
   return (
@@ -41,7 +44,7 @@ export function RegisterPage() {
         </h1>
         {request !== null && (
           <>
-            <RegistrationForm requestId={request.id} />
+            <RegistrationForm captchaSiteKey={request.captchaSiteKey} requestId={request.id} />
             <p className="text-center text-sm text-muted">
               <Trans
                 components={{

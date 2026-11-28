@@ -7,6 +7,7 @@ import { registrationErrorKey } from './registrationError';
 describe('registrationErrorKey', () => {
   it.each([
     [new HttpError(409, 'x', { error: 'email_taken' }), 'errors.emailTaken'],
+    [new HttpError(400, 'x', { error: 'captcha_failed' }), 'errors.captchaFailed'],
     [new HttpError(400, 'x', { error: 'weak_password' }), 'errors.weakPassword'],
     [new HttpError(400, 'x', { error: 'invalid_input' }), 'errors.invalidInput'],
     [new HttpError(429, 'x', null), 'common:errors.tooManyAttempts'],

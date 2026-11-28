@@ -2,6 +2,7 @@ import { signInFailureOf, type SignInFailure } from '@/domain/authorization-requ
 
 export type RegistrationErrorKey =
   | 'common:errors.tooManyAttempts'
+  | 'errors.captchaFailed'
   | 'domain/authorization-request:invalidLink'
   | 'errors.emailTaken'
   | 'errors.invalidInput'
@@ -10,6 +11,7 @@ export type RegistrationErrorKey =
   | 'errors.weakPassword';
 
 const keys: Partial<Record<SignInFailure, RegistrationErrorKey>> = {
+  captcha_failed: 'errors.captchaFailed',
   email_taken: 'errors.emailTaken',
   invalid_input: 'errors.invalidInput',
   rate_limited: 'common:errors.tooManyAttempts',

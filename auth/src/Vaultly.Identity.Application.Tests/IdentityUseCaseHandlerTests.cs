@@ -338,6 +338,7 @@ public sealed class IdentityUseCaseHandlerTests
             _clients,
             [new TestProvider("google", "Google", true), new TestProvider("github", "GitHub", false)],
             NoDisabledMethods(),
+            new FakeCaptcha(),
             Clock());
 
         var pending = await handler.Handle(new GetAuthorizationRequestQuery(pendingId), CancellationToken.None);

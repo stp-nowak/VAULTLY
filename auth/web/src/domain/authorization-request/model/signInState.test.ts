@@ -8,6 +8,7 @@ const request = (
   status: AuthorizationRequest['status'],
   overrides: Partial<AuthorizationRequest> = {},
 ): AuthorizationRequest => ({
+  captchaSiteKey: null,
   clientName: 'Vaultly',
   id: 'request-1',
   passwordSignIn: false,

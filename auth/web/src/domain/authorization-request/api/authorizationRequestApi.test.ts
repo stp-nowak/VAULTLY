@@ -6,6 +6,7 @@ import { server } from '@/shared/test';
 import { getAuthorizationRequest } from './authorizationRequestApi';
 
 const pendingRequest = {
+  captchaSiteKey: null,
   clientName: 'Vaultly',
   id: '8f1c',
   passwordSignIn: false,
@@ -46,6 +47,16 @@ describe('authorization request api', () => {
     server.use(http.get('*/api/authorization-requests/:id', () => HttpResponse.json(pendingRequest)));
 
     await expect(getAuthorizationRequest('8f1c')).resolves.toEqual(pendingRequest);
+  });
+
+  it('reads the CAPTCHA site key when password sign-in is offered', async () => {
+    server.use(
+      http.get('*/api/authorization-requests/:id', () =>
+        HttpResponse.json({ ...pendingRequest, captchaSiteKey: 'site-key', passwordSignIn: true }),
+      ),
+    );
+
+    await expect(getAuthorizationRequest('8f1c')).resolves.toMatchObject({ captchaSiteKey: 'site-key' });
   });
 
   it('parses expired and completed requests', async () => {

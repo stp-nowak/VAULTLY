@@ -14,6 +14,8 @@ export interface IdentityProvider {
  * `GET /api/authorization-requests/{id}`.
  */
 export interface AuthorizationRequest {
+  /** Public key of the CAPTCHA widget registration needs; `null` when password sign-in is not offered. */
+  captchaSiteKey: string | null;
   clientName: string;
   id: string;
   /** Whether email and password sign-in and registration are offered. */

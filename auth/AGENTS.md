@@ -48,8 +48,8 @@ Client-facing flow: `./docs/auth-flow.md`. Login UI guidance: `./web/AGENTS.md`.
 | Endpoint | Purpose |
 |---|---|
 | `GET /authorize` | Authorization code + PKCE (S256 only, `state` required). Silent sign-in with an active SSO cookie, otherwise redirect to the login UI `/login?request=<id>` |
-| `GET /api/authorization-requests/{id}` | Login UI data: client name, status, providers, `passwordSignIn` |
-| `POST /api/authorization-requests/{id}/password-sign-in`, `…/registration` | Email + password sign-in / account creation for a pending request (`X-CSRF: 1`, rate-limited per client address); sets the `vaultly_sso` cookie and returns `{ redirectUrl }`; errors `{ error }`: `invalid_credentials`, `email_taken` (409), `weak_password`, `invalid_input`, `request_expired`, `sign_in_method_disabled` (403), 429 |
+| `GET /api/authorization-requests/{id}` | Login UI data: client name, status, providers, `passwordSignIn`, `captchaSiteKey` |
+| `POST /api/authorization-requests/{id}/password-sign-in`, `…/registration` | Email + password sign-in / account creation for a pending request (`X-CSRF: 1`, rate-limited per client address; registration also needs `captchaToken`); sets the `vaultly_sso` cookie and returns `{ redirectUrl }`; errors `{ error }`: `invalid_credentials`, `email_taken` (409), `captcha_failed`, `weak_password`, `invalid_input`, `request_expired`, `sign_in_method_disabled` (403), 429 |
 | `POST /api/password-reset/requests` | `{ email, request? }` → 202 whether or not the account exists (`X-CSRF: 1`, rate-limited); emails a reset link and a cancel link; errors `invalid_input`, `sign_in_method_disabled` (403), 429 |
 | `POST /api/password-reset`, `POST /api/password-reset/cancellation` | `{ token, password }` → 204, sets the password and ends every session; errors `reset_link_invalid`, `weak_password`, `sign_in_method_disabled` (403). `{ token }` → always 204, invalidates the link |
 | `GET /{provider}/authorize?request=<id>`, `GET /{provider}/callback` | External provider login; the callback sets the `vaultly_sso` cookie and redirects to the client with `code` + `state` |
@@ -98,6 +98,10 @@ because mail scanners open links). Emails go through `IEmailQueue`: an in-memory
 service that sends over SMTP (`Smtp:*`, empty host = not sent, logged), so requests never wait for the mail server.
 The service sends its own security emails; app notifications belong in a separate notifications service fed by
 integration events, never reset links (secrets do not travel over the bus).
+
+Registration is guarded by Cloudflare Turnstile: `ICaptchaVerifier` (Application port) is implemented by
+`TurnstileCaptchaVerifier` (`Captcha:*`; required, Development uses Cloudflare's always-pass test keys). Every failure,
+including an unreachable Cloudflare, refuses the registration (`captcha_failed`).
 
 ## Structure
 
@@ -189,4 +193,5 @@ auth/
 ## Logging and Security
 - Log with Serilog.
 - Never log raw auth codes, refresh tokens, password reset tokens or links (email bodies), cookie values, OAuth client
-  secrets, `Smtp:Password`, or `Identity:JwtPrivateKeyPem` contents from configuration.
+  secrets, `Smtp:Password`, `Captcha:SecretKey`, CAPTCHA tokens, or `Identity:JwtPrivateKeyPem` contents from
+  configuration.

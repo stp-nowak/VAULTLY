@@ -2,6 +2,8 @@ import { authorizationRequestRoutes, parseSignInResponse } from '@/domain/author
 import { fetchJson } from '@/shared/api';
 
 export interface Registration {
+  /** Token of the solved CAPTCHA; works once. */
+  captchaToken: string;
   email: string;
   name: string;
   password: string;

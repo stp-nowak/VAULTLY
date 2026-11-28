@@ -53,6 +53,8 @@ export function parseAuthorizationRequest(value: unknown): AuthorizationRequest 
   }
 
   return {
+    captchaSiteKey:
+      typeof record.captchaSiteKey === 'string' && record.captchaSiteKey !== '' ? record.captchaSiteKey : null,
     clientName: requireString(record, 'clientName', message),
     id: requireString(record, 'id', message),
     passwordSignIn: record.passwordSignIn === true,
