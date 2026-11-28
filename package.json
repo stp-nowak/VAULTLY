@@ -3,8 +3,16 @@
   "private": true,
   "packageManager": "pnpm@10.34.9",
   "scripts": {
+    "prepare": "husky",
     "lint": "pnpm -r lint",
+    "format": "prettier --write packages web/src/web auth/web",
+    "format:check": "prettier --check packages web/src/web auth/web",
     "test": "pnpm -r test",
     "build": "pnpm -r build"
+  },
+  "devDependencies": {
+    "husky": "^9.1.7",
+    "lint-staged": "^17.6.3",
+    "prettier": "^3.10.1"
   }
 }

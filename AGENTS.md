@@ -58,6 +58,9 @@ Mono repo:
 - When doing any changes in core or a domain service read `./core/AGENTS.md` (accounts: also `./accounts/AGENTS.md`;
   transactions: also `./transactions/AGENTS.md`)
 - When doing any changes in auth service read `./auth/AGENTS.md` (login UI: `./auth/web/AGENTS.md`)
+- Formatting: rules live in the root `.editorconfig` (C#, applied by `dotnet format`) and `.prettierrc.json`
+  (frontends, `pnpm format`). A pre-commit hook (husky + `lint-staged.config.mjs`, installed by `pnpm install`)
+  formats the staged files; never commit around it with `--no-verify`
 - When preparing a commit, read `./.claude/skills/proper-commit/SKILL.md`
 - Docker (usage in `./README.md`):
   - one `Dockerfile` per deployable, next to its code (`auth/src`, `auth/web`, `gateway/src`, `accounts/src`, `transactions/src`, `web/src/api`, `web/src/web`) — never one image for an API and its SPA
