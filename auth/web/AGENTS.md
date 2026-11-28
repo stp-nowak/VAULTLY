@@ -48,7 +48,7 @@ ids such as `8e10` into numbers.
 - Password reset: `POST /api/password-reset/requests` `{ email, request? }` → 202 (same for unknown emails);
   `POST /api/password-reset` `{ token, password }` → 204, errors `reset_link_invalid`, `weak_password`,
   `sign_in_method_disabled`; `POST /api/password-reset/cancellation` `{ token }` → 204. The token only ever goes to the
-  API in a POST body; the reset and cancel pages remove it from the address bar (`hideSearchParam`), and the pages
+  API in a POST body; the reset and cancel pages remove it from the address bar (`useConsumedSearchParam`), and the pages
   send no referrer (`<meta name="referrer">` in `index.html`, `Referrer-Policy` in `nginx.conf.template`).
 - Server-side sign-in failures redirect the browser to `/error?code=<code>`; sign-out ends on `/logged-out`.
 

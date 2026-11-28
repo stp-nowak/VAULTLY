@@ -411,7 +411,7 @@ stateDiagram-v2
 | Account enumeration through sign-in | One answer (`invalid_credentials`) and the same hashing work for every failure | `SignInWithPasswordHandler`, `IPasswordHasher.VerifyWithoutAccount` |
 | Taking over an account through password reset | Single-use 256-bit token, only its hash stored, 30 min, only the newest link valid; the owner can cancel it from the email; reset ends every session | `PasswordReset`, `ResetPasswordHandler` |
 | Account enumeration or mail flooding through password reset | Same 202 and message for every email; mail sent in the background; one mail per minute per account; per-address rate limit | `RequestPasswordResetHandler`, `PasswordReset.AllowsAnotherAt`, `PasswordEndpoints` |
-| Reset token leaking from the browser | Token sent to the API only in a POST body, removed from the address bar, no referrer; email bodies never logged | `hideSearchParam`, `index.html`, `nginx.conf.template`, `EmailMessage.ToString` |
+| Reset token leaking from the browser | Token sent to the API only in a POST body, removed from the address bar, no referrer; email bodies never logged | `useConsumedSearchParam`, `index.html`, `nginx.conf.template`, `EmailMessage.ToString` |
 | Login CSRF on the password endpoints | `X-CSRF: 1` required; no CORS | `CsrfHeaderFilter` |
 | Pre-registering someone else's email | Unverified password accounts lose their password and sessions when a provider proves who owns the email | `User.SecureWithVerifiedEmail`, `HandleOAuthCallbackHandler` |
 | Login CSRF / forged callback | `state` bound to the encrypted `vaultly-login` cookie, compared in constant time | `AuthEndpoints.CallbackAsync` |
