@@ -9,7 +9,7 @@ interface SignInOptionsProps {
   request: AuthorizationRequest;
 }
 
-/** The ways to sign in a request offers: providers, then email and password with a link to create an account. */
+/** The ways to sign in a request offers: providers, then email and password with links to reset it or create an account. */
 export function SignInOptions({ request }: SignInOptionsProps) {
   const { t } = useTranslation('pages/login');
   const hasProviders = request.providers.length > 0;
@@ -25,6 +25,11 @@ export function SignInOptions({ request }: SignInOptionsProps) {
       {request.passwordSignIn && (
         <>
           <PasswordSignInForm requestId={request.id} />
+          <p className="-mt-2 text-right text-sm">
+            <Link className="text-muted hover:text-ink" search={{ request: request.id }} to="/forgot-password">
+              {t('forgotPassword')}
+            </Link>
+          </p>
           <p className="text-center text-sm text-muted">
             <Trans
               components={{

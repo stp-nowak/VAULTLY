@@ -97,6 +97,24 @@ public sealed class User : AggregateRoot
         RaiseDomainEvent(new UserPasswordSet(Id));
     }
 
+    /// <summary>
+    /// Sets a new password from a redeemed reset link (also the first password of an account without one). Following
+    /// the emailed link proves the user owns the email, so it becomes verified and a paused password sign-in resumes.
+    /// </summary>
+    public void ResetPassword(PasswordHash passwordHash)
+    {
+        PasswordHash = passwordHash;
+        FailedSignInCount = 0;
+        LockedUntil = null;
+        RaiseDomainEvent(new UserPasswordSet(Id));
+
+        if (!EmailVerified)
+        {
+            EmailVerified = true;
+            RaiseDomainEvent(new UserProfileUpdated(Id, Name, EmailVerified));
+        }
+    }
+
     /// <summary>Stores the same password hashed with newer parameters (no change for the user).</summary>
     public void UpgradePasswordHash(PasswordHash passwordHash)
     {

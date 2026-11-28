@@ -34,8 +34,9 @@ Client-facing flow: `./docs/auth-flow.md`. Login UI guidance: `./web/AGENTS.md`.
 - from `auth/src`: `dotnet test Vaultly.Auth.slnx` — run tests
 - Local config: `src/Vaultly.Identity.Api/.env.example` → `.env` (overrides `appsettings*.json`, keys like `Identity__Issuer`).
 - Login UI: `pnpm --filter @vaultly/auth-web dev` (http://localhost:5174, proxies API paths to http://localhost:5096).
-- Docker: `docker compose -f auth/docker-compose.yml up --build` (from the repo root) — API (5096), login UI (5174)
-  and Postgres (5432); only the database: add `-d identity-db`. Images: `src/Dockerfile` (API), `web/Dockerfile`
+- Docker: `docker compose -f auth/docker-compose.yml up --build` (from the repo root) — API (5096), login UI (5174),
+  Postgres (5432) and Mailpit, which catches the service's emails (inbox http://localhost:8025, SMTP 1025; from the
+  IDE the Development settings send to it); only the database: add `-d identity-db`. Images: `src/Dockerfile` (API), `web/Dockerfile`
   (nginx + login UI). Google credentials: `.env.example` → `.env` next to the compose file.
 - Database schema = EF Core migrations in `src/Vaultly.Identity.Infrastructure/Persistence/Migrations`. After a model
   change, from `auth/src`:
@@ -49,6 +50,8 @@ Client-facing flow: `./docs/auth-flow.md`. Login UI guidance: `./web/AGENTS.md`.
 | `GET /authorize` | Authorization code + PKCE (S256 only, `state` required). Silent sign-in with an active SSO cookie, otherwise redirect to the login UI `/login?request=<id>` |
 | `GET /api/authorization-requests/{id}` | Login UI data: client name, status, providers, `passwordSignIn` |
 | `POST /api/authorization-requests/{id}/password-sign-in`, `…/registration` | Email + password sign-in / account creation for a pending request (`X-CSRF: 1`, rate-limited per client address); sets the `vaultly_sso` cookie and returns `{ redirectUrl }`; errors `{ error }`: `invalid_credentials`, `email_taken` (409), `weak_password`, `invalid_input`, `request_expired`, `sign_in_method_disabled` (403), 429 |
+| `POST /api/password-reset/requests` | `{ email, request? }` → 202 whether or not the account exists (`X-CSRF: 1`, rate-limited); emails a reset link and a cancel link; errors `invalid_input`, `sign_in_method_disabled` (403), 429 |
+| `POST /api/password-reset`, `POST /api/password-reset/cancellation` | `{ token, password }` → 204, sets the password and ends every session; errors `reset_link_invalid`, `weak_password`, `sign_in_method_disabled` (403). `{ token }` → always 204, invalidates the link |
 | `GET /{provider}/authorize?request=<id>`, `GET /{provider}/callback` | External provider login; the callback sets the `vaultly_sso` cookie and redirects to the client with `code` + `state` |
 | `POST /token` | Form-encoded; `authorization_code` (code, `code_verifier`, `redirect_uri`) and `refresh_token` grants; client auth `client_secret_post` or `client_secret_basic`; refresh token in the body |
 | `POST /revoke` | RFC 7009 refresh-token revocation (ends the session) |
@@ -81,6 +84,16 @@ passwords in a row pause password sign-in for 15 minutes. Accounts created with 
 provider with a verified email later signs in to such an account, its password is removed and its sessions ended
 (the registrant may not own the email).
 
+Password reset: a `PasswordReset` aggregate (own table) per emailed link stores only the token hash; it is valid for
+`Identity:PasswordResetTtlMinutes` (30), works once, and a user has at most one pending link (a new one cancels the
+previous; at most one mail per minute per account). Requesting one never reveals whether the account exists. Using it
+sets the password (also a first one for a provider-only account), verifies the email, clears the lockout and ends
+every session. The email also links to cancelling the link (`/cancel-password-reset`, cancels only on a button press
+because mail scanners open links). Emails go through `IEmailQueue`: an in-memory queue drained by a background
+service that sends over SMTP (`Smtp:*`, empty host = not sent, logged), so requests never wait for the mail server.
+The service sends its own security emails; app notifications belong in a separate notifications service fed by
+integration events, never reset links (secrets do not travel over the bus).
+
 ## Structure
 
 ```
@@ -100,12 +113,14 @@ auth/
     │   │                                   #   RedirectUri, ClientState, CodeChallenge, ConsoleClient)
     │   ├── OAuthStates/                    #   OAuthState, CodeVerifier, Nonce
     │   ├── SignInMethods/                  #   SignInSettings, SignInMethod, ProviderId
+    │   ├── PasswordResets/                 #   PasswordReset (emailed reset link, token hash only)
     │   └── InvalidValueException.cs        #   the only domain-wide type
     ├── Vaultly.Identity.Application/       # CQRS
     │   ├── Features/<Area>/<UseCase>/      #   Handler.cs + Command.cs or Query.cs (+ its DTOs):
     │   │                                   #   Authorization: StartAuthorization, GetAuthorizationRequest, ExchangeAuthCode,
     │   │                                   #     StartConsoleSignIn; ExternalLogin: StartExternalLogin, HandleOAuthCallback;
-    │   │                                   #   Passwords: SignInWithPassword, RegisterWithPassword; Sessions: GetSessions,
+    │   │                                   #   Passwords: SignInWithPassword, RegisterWithPassword, RequestPasswordReset,
+    │   │                                   #     ResetPassword, CancelPasswordReset; Sessions: GetSessions,
     │   │                                   #     RefreshSession, RevokeSession, RevokeToken, EndSession; Users: GetUsers,
     │   │                                   #     GetConsoleUser, AssignUserRole, EnsureBootstrapAdmin; SignInMethods:
     │   │                                   #     GetSignInSettings, SetSignInMethodEnabled
@@ -113,10 +128,12 @@ auth/
     │   │                                   #   Features/Sessions/GetSessions/ISessionReadService, …;
     │   │                                   #   Features/ExternalLogin/IExternalOAuthProvider
     │   ├── Security/                       #   ports for token generation and hashing, password hashing, JWT
+    │   ├── Email/                          #   IEmailQueue port, EmailMessage
     │   ├── Models/  Options/  Common/       #   Models: results shared across areas (TokenResult, AuthCallbackResult);
     │   │                                   #   Common: ClientRegistry, OAuthProtocolException (RFC 6749 errors)
     ├── Vaultly.Identity.Infrastructure/    # by the Domain's concepts: Users/, Sessions/, AuthorizationRequests/,
-    │                                       #   OAuthStates/, SignInMethods/ (repository, read service, EF configuration);
+    │                                       #   OAuthStates/, SignInMethods/, PasswordResets/ (repository, read service,
+    │                                       #   EF configuration); Email/ (SMTP via MailKit, queue, background sender);
     │                                       #   ExternalLogin/ (Google client + options), Security/ (tokens, JWT,
     │                                       #   passwords); Persistence/ (DbContext, migrations)
     ├── Vaultly.Identity.Api/               # Minimal API → ISender; Program.cs is only the composition root
@@ -163,4 +180,5 @@ auth/
 
 ## Logging and Security
 - Log with Serilog.
-- Never log raw auth codes, refresh tokens, cookie values, OAuth client secrets, or `Identity:JwtPrivateKeyPem` contents from configuration.
+- Never log raw auth codes, refresh tokens, password reset tokens or links (email bodies), cookie values, OAuth client
+  secrets, `Smtp:Password`, or `Identity:JwtPrivateKeyPem` contents from configuration.

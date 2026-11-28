@@ -3,10 +3,10 @@ import { useMutation } from '@tanstack/react-query';
 import { Button, StatusNotice, TextField } from '@vaultly/ui';
 import { useTranslation } from 'react-i18next';
 
-import { navigateToUrl } from '@/shared/lib';
+import { maxPasswordLength, minPasswordLength, navigateToUrl } from '@/shared/lib';
 
 import { registerWithPassword, type Registration } from '../api/registerWithPassword';
-import { minPasswordLength, registrationErrorKey } from '../model/registrationError';
+import { registrationErrorKey } from '../model/registrationError';
 
 interface RegistrationFormProps {
   requestId: string;
@@ -40,7 +40,7 @@ export function RegistrationForm({ requestId }: RegistrationFormProps) {
       <TextField
         autoComplete="new-password"
         label={t('common:fields.password')}
-        maxLength={128}
+        maxLength={maxPasswordLength}
         minLength={minPasswordLength}
         name="password"
         required

@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 using Vaultly.Core;
 using Vaultly.Core.Persistence;
+using Vaultly.Identity.Application.Email;
 using Vaultly.Identity.Application.Features.Authorization.GetAuthorizationRequest;
 using Vaultly.Identity.Application.Features.ExternalLogin;
 using Vaultly.Identity.Application.Features.Sessions.GetSessions;
@@ -12,12 +13,15 @@ using Vaultly.Identity.Application.Features.Users;
 using Vaultly.Identity.Application.Security;
 using Vaultly.Identity.Domain.AuthorizationRequests;
 using Vaultly.Identity.Domain.OAuthStates;
+using Vaultly.Identity.Domain.PasswordResets;
 using Vaultly.Identity.Domain.Sessions;
 using Vaultly.Identity.Domain.SignInMethods;
 using Vaultly.Identity.Domain.Users;
 using Vaultly.Identity.Infrastructure.AuthorizationRequests;
+using Vaultly.Identity.Infrastructure.Email;
 using Vaultly.Identity.Infrastructure.ExternalLogin;
 using Vaultly.Identity.Infrastructure.OAuthStates;
+using Vaultly.Identity.Infrastructure.PasswordResets;
 using Vaultly.Identity.Infrastructure.Persistence;
 using Vaultly.Identity.Infrastructure.Security;
 using Vaultly.Identity.Infrastructure.Sessions;
@@ -43,6 +47,7 @@ public static class DependencyInjection
 
         services.AddScoped<IOAuthStateRepository, OAuthStateRepository>();
         services.AddScoped<IUserRepository, UserRepository>();
+        services.AddScoped<IPasswordResetRepository, PasswordResetRepository>();
         services.AddScoped<ISessionRepository, SessionRepository>();
         services.AddScoped<IAuthorizationRequestRepository, AuthorizationRequestRepository>();
         services.AddScoped<ISignInSettingsRepository, SignInSettingsRepository>();
@@ -62,6 +67,12 @@ public static class DependencyInjection
         services.AddSingleton<IPasswordHasher, IdentityPasswordHasher>();
         services.AddSingleton<IJwtTokenService, JwtTokenService>();
         services.AddSingleton<IJwtKeyProvider, JwtKeyProvider>();
+
+        services.Configure<SmtpOptions>(configuration.GetSection(SmtpOptions.SectionName));
+        services.AddSingleton<ChannelEmailQueue>();
+        services.AddSingleton<IEmailQueue>(provider => provider.GetRequiredService<ChannelEmailQueue>());
+        services.AddSingleton<IEmailSender, SmtpEmailSender>();
+        services.AddHostedService<EmailDeliveryService>();
 
         return services;
     }

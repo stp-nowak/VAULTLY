@@ -9,362 +9,401 @@ using Vaultly.Identity.Infrastructure.Persistence;
 
 #nullable disable
 
-namespace Vaultly.Identity.Infrastructure.Persistence.Migrations
+namespace Vaultly.Identity.Infrastructure.Persistence.Migrations;
+
+[DbContext(typeof(IdentityDbContext))]
+partial class IdentityDbContextModelSnapshot : ModelSnapshot
 {
-    [DbContext(typeof(IdentityDbContext))]
-    partial class IdentityDbContextModelSnapshot : ModelSnapshot
+    // If you encounter a merge conflict in the line below, it means you need to
+    // discard one of the migration branches and recreate its migrations on top of
+    // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
+    public override string LastMigrationId => "20261128223140_AddPasswordResets";
+
+    protected override void BuildModel(ModelBuilder modelBuilder)
     {
-        protected override void BuildModel(ModelBuilder modelBuilder)
-        {
 #pragma warning disable 612, 618
-            modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.4")
-                .HasAnnotation("Relational:MaxIdentifierLength", 63);
+        modelBuilder
+            .HasAnnotation("ProductVersion", "11.0.0")
+            .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
-            NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+        NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
-            modelBuilder.Entity("Vaultly.Identity.Domain.AuthorizationRequests.AuthorizationRequest", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .HasColumnType("uuid");
+        modelBuilder.Entity("Vaultly.Identity.Domain.AuthorizationRequests.AuthorizationRequest", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
 
-                    b.Property<string>("ClientId")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)");
+                b.Property<string>("ClientId")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
 
-                    b.Property<string>("CodeChallenge")
-                        .HasMaxLength(43)
-                        .HasColumnType("character varying(43)");
+                b.Property<string>("CodeChallenge")
+                    .HasMaxLength(43)
+                    .HasColumnType("character varying(43)");
 
-                    b.Property<DateTimeOffset?>("CompletedAt")
-                        .HasColumnType("timestamp with time zone");
+                b.Property<DateTimeOffset?>("CompletedAt")
+                    .HasColumnType("timestamp with time zone");
 
-                    b.Property<DateTimeOffset>("CreatedAt")
-                        .HasColumnType("timestamp with time zone");
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
 
-                    b.Property<DateTimeOffset>("ExpiresAt")
-                        .HasColumnType("timestamp with time zone");
+                b.Property<DateTimeOffset>("ExpiresAt")
+                    .HasColumnType("timestamp with time zone");
 
-                    b.Property<string>("RedirectUri")
-                        .IsRequired()
-                        .HasMaxLength(2048)
-                        .HasColumnType("character varying(2048)");
+                b.Property<string>("RedirectUri")
+                    .IsRequired()
+                    .HasMaxLength(2048)
+                    .HasColumnType("character varying(2048)");
 
-                    b.Property<string>("State")
-                        .HasMaxLength(512)
-                        .HasColumnType("character varying(512)");
+                b.Property<string>("State")
+                    .HasMaxLength(512)
+                    .HasColumnType("character varying(512)");
 
-                    b.HasKey("Id");
+                b.HasKey("Id");
 
-                    b.HasIndex("ExpiresAt");
+                b.HasIndex("ExpiresAt");
 
-                    b.ToTable("AuthorizationRequests");
-                });
+                b.ToTable("AuthorizationRequests");
+            });
 
-            modelBuilder.Entity("Vaultly.Identity.Domain.OAuthStates.OAuthState", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .HasColumnType("uuid");
+        modelBuilder.Entity("Vaultly.Identity.Domain.OAuthStates.OAuthState", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
 
-                    b.Property<Guid>("AuthorizationRequestId")
-                        .HasColumnType("uuid");
+                b.Property<Guid>("AuthorizationRequestId")
+                    .HasColumnType("uuid");
 
-                    b.Property<string>("CodeVerifier")
-                        .IsRequired()
-                        .HasMaxLength(128)
-                        .HasColumnType("character varying(128)");
+                b.Property<string>("CodeVerifier")
+                    .IsRequired()
+                    .HasMaxLength(128)
+                    .HasColumnType("character varying(128)");
 
-                    b.Property<DateTimeOffset>("ExpiresAt")
-                        .HasColumnType("timestamp with time zone");
+                b.Property<DateTimeOffset>("ExpiresAt")
+                    .HasColumnType("timestamp with time zone");
 
-                    b.Property<string>("Nonce")
-                        .IsRequired()
-                        .HasMaxLength(128)
-                        .HasColumnType("character varying(128)");
+                b.Property<string>("Nonce")
+                    .IsRequired()
+                    .HasMaxLength(128)
+                    .HasColumnType("character varying(128)");
 
-                    b.Property<string>("State")
-                        .IsRequired()
-                        .HasMaxLength(128)
-                        .HasColumnType("character varying(128)");
+                b.Property<string>("State")
+                    .IsRequired()
+                    .HasMaxLength(128)
+                    .HasColumnType("character varying(128)");
 
-                    b.HasKey("Id");
+                b.HasKey("Id");
 
-                    b.HasIndex("State")
-                        .IsUnique();
+                b.HasIndex("State")
+                    .IsUnique();
 
-                    b.ToTable("OAuthStates");
-                });
+                b.ToTable("OAuthStates");
+            });
 
-            modelBuilder.Entity("Vaultly.Identity.Domain.Sessions.Session", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .HasColumnType("uuid");
+        modelBuilder.Entity("Vaultly.Identity.Domain.PasswordResets.PasswordReset", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
 
-                    b.Property<string>("AuthMethod")
-                        .IsRequired()
-                        .HasMaxLength(50)
-                        .HasColumnType("character varying(50)");
+                b.Property<DateTimeOffset?>("CancelledAt")
+                    .HasColumnType("timestamp with time zone");
 
-                    b.Property<DateTimeOffset>("CreatedAt")
-                        .HasColumnType("timestamp with time zone");
+                b.Property<DateTimeOffset>("ExpiresAt")
+                    .HasColumnType("timestamp with time zone");
 
-                    b.Property<string>("IpAddress")
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)");
+                b.Property<DateTimeOffset>("IssuedAt")
+                    .HasColumnType("timestamp with time zone");
 
-                    b.Property<bool>("IsRevoked")
-                        .HasColumnType("boolean");
+                b.Property<string>("TokenHash")
+                    .IsRequired()
+                    .HasMaxLength(128)
+                    .HasColumnType("character varying(128)");
 
-                    b.Property<DateTimeOffset>("LastUsedAt")
-                        .HasColumnType("timestamp with time zone");
+                b.Property<DateTimeOffset?>("UsedAt")
+                    .HasColumnType("timestamp with time zone");
 
-                    b.Property<DateTimeOffset?>("RevokedAt")
-                        .HasColumnType("timestamp with time zone");
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid");
 
-                    b.Property<DateTimeOffset>("SsoExpiresAt")
-                        .HasColumnType("timestamp with time zone");
+                b.HasKey("Id");
 
-                    b.Property<string>("SsoTokenHash")
-                        .IsRequired()
-                        .HasMaxLength(128)
-                        .HasColumnType("character varying(128)");
+                b.HasIndex("TokenHash")
+                    .IsUnique();
 
-                    b.Property<string>("UserAgent")
-                        .HasMaxLength(512)
-                        .HasColumnType("character varying(512)");
+                b.HasIndex("UserId", "IssuedAt");
 
-                    b.Property<Guid>("UserId")
-                        .HasColumnType("uuid");
+                b.ToTable("PasswordResets");
+            });
 
-                    b.HasKey("Id");
+        modelBuilder.Entity("Vaultly.Identity.Domain.Sessions.AuthCodes.AuthCode", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
 
-                    b.HasIndex("SsoTokenHash")
-                        .IsUnique();
+                b.Property<string>("ClientId")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
 
-                    b.HasIndex("UserId");
+                b.Property<string>("CodeChallenge")
+                    .IsRequired()
+                    .HasMaxLength(43)
+                    .HasColumnType("character varying(43)");
 
-                    b.ToTable("Sessions");
-                });
+                b.Property<string>("CodeHash")
+                    .IsRequired()
+                    .HasMaxLength(128)
+                    .HasColumnType("character varying(128)");
 
-            modelBuilder.Entity("Vaultly.Identity.Domain.SignInMethods.SignInSettings", b =>
-                {
-                    b.Property<int>("Id")
-                        .HasColumnType("integer");
+                b.Property<DateTimeOffset>("ExpiresAt")
+                    .HasColumnType("timestamp with time zone");
 
-                    b.PrimitiveCollection<List<string>>("DisabledMethodValues")
-                        .IsRequired()
-                        .HasColumnType("text[]")
-                        .HasColumnName("DisabledMethods");
+                b.Property<string>("RedirectUri")
+                    .IsRequired()
+                    .HasMaxLength(2048)
+                    .HasColumnType("character varying(2048)");
 
-                    b.HasKey("Id");
+                b.Property<Guid>("SessionId")
+                    .HasColumnType("uuid");
 
-                    b.ToTable("SignInSettings");
-                });
+                b.Property<DateTimeOffset?>("UsedAt")
+                    .HasColumnType("timestamp with time zone");
 
-            modelBuilder.Entity("Vaultly.Identity.Domain.Users.User", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .HasColumnType("uuid");
+                b.HasKey("Id");
 
-                    b.Property<DateTimeOffset>("CreatedAt")
-                        .HasColumnType("timestamp with time zone");
+                b.HasIndex("CodeHash")
+                    .IsUnique();
 
-                    b.Property<string>("Email")
-                        .IsRequired()
-                        .HasMaxLength(320)
-                        .HasColumnType("character varying(320)");
+                b.HasIndex("SessionId");
 
-                    b.Property<bool>("EmailVerified")
-                        .HasColumnType("boolean");
+                b.ToTable("AuthCodes");
+            });
 
-                    b.Property<int>("FailedSignInCount")
-                        .HasColumnType("integer");
+        modelBuilder.Entity("Vaultly.Identity.Domain.Sessions.RefreshTokens.RefreshToken", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
 
-                    b.Property<DateTimeOffset?>("LockedUntil")
-                        .HasColumnType("timestamp with time zone");
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
 
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)");
+                b.Property<DateTimeOffset>("ExpiresAt")
+                    .HasColumnType("timestamp with time zone");
 
-                    b.Property<string>("PasswordHash")
-                        .HasMaxLength(512)
-                        .HasColumnType("character varying(512)");
+                b.Property<Guid?>("ReplacedByTokenId")
+                    .HasColumnType("uuid");
 
-                    b.Property<string>("Role")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)");
+                b.Property<DateTimeOffset?>("RevokedAt")
+                    .HasColumnType("timestamp with time zone");
 
-                    b.HasKey("Id");
+                b.Property<Guid>("SessionId")
+                    .HasColumnType("uuid");
 
-                    b.HasIndex("Email")
-                        .IsUnique();
+                b.Property<string>("TokenHash")
+                    .IsRequired()
+                    .HasMaxLength(128)
+                    .HasColumnType("character varying(128)");
 
-                    b.ToTable("Users");
-                });
+                b.HasKey("Id");
 
-            modelBuilder.Entity("Vaultly.Identity.Domain.Sessions.AuthCodes.AuthCode", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .HasColumnType("uuid");
+                b.HasIndex("SessionId");
 
-                    b.Property<string>("ClientId")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)");
+                b.HasIndex("TokenHash")
+                    .IsUnique();
 
-                    b.Property<string>("CodeChallenge")
-                        .IsRequired()
-                        .HasMaxLength(43)
-                        .HasColumnType("character varying(43)");
+                b.ToTable("RefreshTokens");
+            });
 
-                    b.Property<string>("CodeHash")
-                        .IsRequired()
-                        .HasMaxLength(128)
-                        .HasColumnType("character varying(128)");
+        modelBuilder.Entity("Vaultly.Identity.Domain.Sessions.Session", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
 
-                    b.Property<DateTimeOffset>("ExpiresAt")
-                        .HasColumnType("timestamp with time zone");
+                b.Property<string>("AuthMethod")
+                    .IsRequired()
+                    .HasMaxLength(50)
+                    .HasColumnType("character varying(50)");
 
-                    b.Property<string>("RedirectUri")
-                        .IsRequired()
-                        .HasMaxLength(2048)
-                        .HasColumnType("character varying(2048)");
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
 
-                    b.Property<Guid>("SessionId")
-                        .HasColumnType("uuid");
+                b.Property<string>("IpAddress")
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)");
 
-                    b.Property<DateTimeOffset?>("UsedAt")
-                        .HasColumnType("timestamp with time zone");
+                b.Property<bool>("IsRevoked")
+                    .HasColumnType("boolean");
 
-                    b.HasKey("Id");
+                b.Property<DateTimeOffset>("LastUsedAt")
+                    .HasColumnType("timestamp with time zone");
 
-                    b.HasIndex("CodeHash")
-                        .IsUnique();
+                b.Property<DateTimeOffset?>("RevokedAt")
+                    .HasColumnType("timestamp with time zone");
 
-                    b.HasIndex("SessionId");
+                b.Property<DateTimeOffset>("SsoExpiresAt")
+                    .HasColumnType("timestamp with time zone");
 
-                    b.ToTable("AuthCodes");
-                });
+                b.Property<string>("SsoTokenHash")
+                    .IsRequired()
+                    .HasMaxLength(128)
+                    .HasColumnType("character varying(128)");
 
-            modelBuilder.Entity("Vaultly.Identity.Domain.Users.ExternalIdentities.ExternalIdentity", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .HasColumnType("uuid");
+                b.Property<string>("UserAgent")
+                    .HasMaxLength(512)
+                    .HasColumnType("character varying(512)");
 
-                    b.Property<DateTimeOffset>("CreatedAt")
-                        .HasColumnType("timestamp with time zone");
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid");
 
-                    b.Property<string>("Email")
-                        .IsRequired()
-                        .HasMaxLength(320)
-                        .HasColumnType("character varying(320)");
+                b.HasKey("Id");
 
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)");
+                b.HasIndex("SsoTokenHash")
+                    .IsUnique();
 
-                    b.Property<string>("ProviderId")
-                        .IsRequired()
-                        .HasMaxLength(50)
-                        .HasColumnType("character varying(50)");
+                b.HasIndex("UserId");
 
-                    b.Property<string>("ProviderUserId")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)");
+                b.ToTable("Sessions");
+            });
 
-                    b.Property<Guid>("UserId")
-                        .HasColumnType("uuid");
+        modelBuilder.Entity("Vaultly.Identity.Domain.SignInMethods.SignInSettings", b =>
+            {
+                b.Property<int>("Id")
+                    .HasColumnType("integer");
 
-                    b.HasKey("Id");
+                b.PrimitiveCollection<List<string>>("DisabledMethodValues")
+                    .IsRequired()
+                    .HasColumnType("text[]")
+                    .HasColumnName("DisabledMethods");
 
-                    b.HasIndex("UserId");
+                b.HasKey("Id");
 
-                    b.HasIndex("ProviderId", "ProviderUserId")
-                        .IsUnique();
+                b.ToTable("SignInSettings");
+            });
 
-                    b.ToTable("ExternalIdentities");
-                });
+        modelBuilder.Entity("Vaultly.Identity.Domain.Users.ExternalIdentities.ExternalIdentity", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
 
-            modelBuilder.Entity("Vaultly.Identity.Domain.Sessions.RefreshTokens.RefreshToken", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .HasColumnType("uuid");
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
 
-                    b.Property<DateTimeOffset>("CreatedAt")
-                        .HasColumnType("timestamp with time zone");
+                b.Property<string>("Email")
+                    .IsRequired()
+                    .HasMaxLength(320)
+                    .HasColumnType("character varying(320)");
 
-                    b.Property<DateTimeOffset>("ExpiresAt")
-                        .HasColumnType("timestamp with time zone");
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)");
 
-                    b.Property<Guid?>("ReplacedByTokenId")
-                        .HasColumnType("uuid");
+                b.Property<string>("ProviderId")
+                    .IsRequired()
+                    .HasMaxLength(50)
+                    .HasColumnType("character varying(50)");
 
-                    b.Property<DateTimeOffset?>("RevokedAt")
-                        .HasColumnType("timestamp with time zone");
+                b.Property<string>("ProviderUserId")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)");
 
-                    b.Property<Guid>("SessionId")
-                        .HasColumnType("uuid");
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid");
 
-                    b.Property<string>("TokenHash")
-                        .IsRequired()
-                        .HasMaxLength(128)
-                        .HasColumnType("character varying(128)");
+                b.HasKey("Id");
 
-                    b.HasKey("Id");
+                b.HasIndex("UserId");
 
-                    b.HasIndex("SessionId");
+                b.HasIndex("ProviderId", "ProviderUserId")
+                    .IsUnique();
 
-                    b.HasIndex("TokenHash")
-                        .IsUnique();
+                b.ToTable("ExternalIdentities");
+            });
 
-                    b.ToTable("RefreshTokens");
-                });
+        modelBuilder.Entity("Vaultly.Identity.Domain.Users.User", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
 
-            modelBuilder.Entity("Vaultly.Identity.Domain.Sessions.AuthCodes.AuthCode", b =>
-                {
-                    b.HasOne("Vaultly.Identity.Domain.Sessions.Session", null)
-                        .WithMany("AuthCodes")
-                        .HasForeignKey("SessionId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-                });
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
 
-            modelBuilder.Entity("Vaultly.Identity.Domain.Users.ExternalIdentities.ExternalIdentity", b =>
-                {
-                    b.HasOne("Vaultly.Identity.Domain.Users.User", null)
-                        .WithMany("ExternalIdentities")
-                        .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-                });
+                b.Property<string>("Email")
+                    .IsRequired()
+                    .HasMaxLength(320)
+                    .HasColumnType("character varying(320)");
 
-            modelBuilder.Entity("Vaultly.Identity.Domain.Sessions.RefreshTokens.RefreshToken", b =>
-                {
-                    b.HasOne("Vaultly.Identity.Domain.Sessions.Session", null)
-                        .WithMany("RefreshTokens")
-                        .HasForeignKey("SessionId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-                });
+                b.Property<bool>("EmailVerified")
+                    .HasColumnType("boolean");
 
-            modelBuilder.Entity("Vaultly.Identity.Domain.Sessions.Session", b =>
-                {
-                    b.Navigation("AuthCodes");
+                b.Property<int>("FailedSignInCount")
+                    .HasColumnType("integer");
 
-                    b.Navigation("RefreshTokens");
-                });
+                b.Property<DateTimeOffset?>("LockedUntil")
+                    .HasColumnType("timestamp with time zone");
 
-            modelBuilder.Entity("Vaultly.Identity.Domain.Users.User", b =>
-                {
-                    b.Navigation("ExternalIdentities");
-                });
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)");
+
+                b.Property<string>("PasswordHash")
+                    .HasMaxLength(512)
+                    .HasColumnType("character varying(512)");
+
+                b.Property<string>("Role")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("Email")
+                    .IsUnique();
+
+                b.ToTable("Users");
+            });
+
+        modelBuilder.Entity("Vaultly.Identity.Domain.Sessions.AuthCodes.AuthCode", b =>
+            {
+                b.HasOne("Vaultly.Identity.Domain.Sessions.Session", null)
+                    .WithMany("AuthCodes")
+                    .HasForeignKey("SessionId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("Vaultly.Identity.Domain.Sessions.RefreshTokens.RefreshToken", b =>
+            {
+                b.HasOne("Vaultly.Identity.Domain.Sessions.Session", null)
+                    .WithMany("RefreshTokens")
+                    .HasForeignKey("SessionId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("Vaultly.Identity.Domain.Users.ExternalIdentities.ExternalIdentity", b =>
+            {
+                b.HasOne("Vaultly.Identity.Domain.Users.User", null)
+                    .WithMany("ExternalIdentities")
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("Vaultly.Identity.Domain.Sessions.Session", b =>
+            {
+                b.Navigation("AuthCodes");
+
+                b.Navigation("RefreshTokens");
+            });
+
+        modelBuilder.Entity("Vaultly.Identity.Domain.Users.User", b =>
+            {
+                b.Navigation("ExternalIdentities");
+            });
 #pragma warning restore 612, 618
-        }
     }
 }

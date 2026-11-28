@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Vaultly.Core;
 using Vaultly.Identity.Domain.AuthorizationRequests;
 using Vaultly.Identity.Domain.OAuthStates;
+using Vaultly.Identity.Domain.PasswordResets;
 using Vaultly.Identity.Domain.Sessions;
 using Vaultly.Identity.Domain.Sessions.AuthCodes;
 using Vaultly.Identity.Domain.Sessions.RefreshTokens;
@@ -26,6 +27,7 @@ public sealed class IdentityDbContext : DbContext
     public DbSet<OAuthState> OAuthStates => Set<OAuthState>();
     public DbSet<AuthorizationRequest> AuthorizationRequests => Set<AuthorizationRequest>();
     public DbSet<SignInSettings> SignInSettings => Set<SignInSettings>();
+    public DbSet<PasswordReset> PasswordResets => Set<PasswordReset>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

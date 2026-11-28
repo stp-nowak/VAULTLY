@@ -2,7 +2,10 @@ import type { Resource } from 'i18next';
 
 import { authorizationRequestTranslations } from '@/domain/authorization-request';
 import { assignUserRoleTranslations } from '@/features/assign-user-role';
+import { cancelPasswordResetTranslations } from '@/features/cancel-password-reset';
 import { registerWithPasswordTranslations } from '@/features/register-with-password';
+import { requestPasswordResetTranslations } from '@/features/request-password-reset';
+import { resetPasswordTranslations } from '@/features/reset-password';
 import { signInWithPasswordTranslations } from '@/features/sign-in-with-password';
 import { signInWithProviderTranslations } from '@/features/sign-in-with-provider';
 import { signOutTranslations } from '@/features/sign-out';
@@ -11,9 +14,12 @@ import { toggleSignInMethodTranslations } from '@/features/toggle-sign-in-method
 import { adminConsoleTranslations } from '@/pages/admin-console';
 import { adminSignInMethodsTranslations } from '@/pages/admin-sign-in-methods';
 import { adminUsersTranslations } from '@/pages/admin-users';
+import { cancelPasswordResetPageTranslations } from '@/pages/cancel-password-reset';
+import { forgotPasswordTranslations } from '@/pages/forgot-password';
 import { loggedOutTranslations } from '@/pages/logged-out';
 import { loginTranslations } from '@/pages/login';
 import { registerTranslations } from '@/pages/register';
+import { resetPasswordPageTranslations } from '@/pages/reset-password';
 import { routeErrorTranslations } from '@/pages/route-error';
 import { signInErrorTranslations } from '@/pages/sign-in-error';
 import { commonTranslations, supportedLanguages, type Language } from '@/shared/i18n';
@@ -27,7 +33,10 @@ export const namespaces = {
   common: commonTranslations,
   'domain/authorization-request': authorizationRequestTranslations,
   'features/assign-user-role': assignUserRoleTranslations,
+  'features/cancel-password-reset': cancelPasswordResetTranslations,
   'features/register-with-password': registerWithPasswordTranslations,
+  'features/request-password-reset': requestPasswordResetTranslations,
+  'features/reset-password': resetPasswordTranslations,
   'features/sign-in-with-password': signInWithPasswordTranslations,
   'features/sign-in-with-provider': signInWithProviderTranslations,
   'features/sign-out': signOutTranslations,
@@ -36,9 +45,12 @@ export const namespaces = {
   'pages/admin-console': adminConsoleTranslations,
   'pages/admin-sign-in-methods': adminSignInMethodsTranslations,
   'pages/admin-users': adminUsersTranslations,
+  'pages/cancel-password-reset': cancelPasswordResetPageTranslations,
+  'pages/forgot-password': forgotPasswordTranslations,
   'pages/logged-out': loggedOutTranslations,
   'pages/login': loginTranslations,
   'pages/register': registerTranslations,
+  'pages/reset-password': resetPasswordPageTranslations,
   'pages/route-error': routeErrorTranslations,
   'pages/sign-in-error': signInErrorTranslations,
   'widgets/console-shell': consoleShellTranslations,

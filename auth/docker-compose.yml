@@ -1,4 +1,4 @@
-# Identity service with everything only it needs: API, login UI, database.
+# Identity service with everything only it needs: API, login UI, database, local mail catcher.
 #   docker compose -f auth/docker-compose.yml up --build
 # Shares the `vaultly` project (and so its network) with the other Vaultly compose files; see ../docker-compose.yml.
 name: vaultly
@@ -36,6 +36,9 @@ services:
       Google__ClientSecret: ${GOOGLE_CLIENT_SECRET:-REPLACE_WITH_GOOGLE_CLIENT_SECRET}
       Identity__BootstrapAdmin__Email: ${BOOTSTRAP_ADMIN_EMAIL:-}
       Identity__BootstrapAdmin__Password: ${BOOTSTRAP_ADMIN_PASSWORD:-}
+      Smtp__Host: mailpit
+      Smtp__Port: 1025
+      Smtp__UseStartTls: "false"
     ports:
       - "127.0.0.1:5096:8080"
     volumes:
@@ -43,6 +46,8 @@ services:
     depends_on:
       identity-db:
         condition: service_healthy
+      mailpit:
+        condition: service_started
 
   identity-web:
     container_name: vaultly-identity-web
@@ -55,6 +60,15 @@ services:
       - "127.0.0.1:5174:8080"
     depends_on:
       - identity-api
+
+  # Catches the Identity service's emails (password reset links) instead of delivering them: http://localhost:8025.
+  # Move it to infra/docker-compose.yml once another service sends mail.
+  mailpit:
+    container_name: vaultly-mailpit
+    image: axllent/mailpit:v1.33.1
+    ports:
+      - "127.0.0.1:8025:8025"
+      - "127.0.0.1:1025:1025"
 
 volumes:
   identity-db-data:

@@ -20,7 +20,7 @@ access tokens).
    `GET /authorize?response_type=code&client_id=…&redirect_uri=…&state=…&code_challenge=…&code_challenge_method=S256`.
 2. If the browser has an active SSO session (`vaultly_sso` cookie on the Identity domain), the user is sent straight
    back. Otherwise the Identity login UI (`/login`) lets the user sign in with a provider (Google) or with email and
-   password, or create an account (`/register`). Which methods are offered is set by admins in the Identity admin
+   password, create an account (`/register`) or have a reset link for a forgotten password emailed (`/forgot-password`). Which methods are offered is set by admins in the Identity admin
    console. The client sees no difference: it always gets the code back the same way.
 3. The browser returns to `redirect_uri?code=…&state=…`. The client checks `state` against what it stored.
    Errors come back as `redirect_uri?error=…&state=…`; an unknown client or unregistered `redirect_uri` is never
