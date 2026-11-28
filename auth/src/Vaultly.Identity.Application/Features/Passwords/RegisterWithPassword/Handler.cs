@@ -10,6 +10,7 @@ using Vaultly.Identity.Application.Options;
 using Vaultly.Identity.Application.Security;
 using Vaultly.Identity.Domain.AuthorizationRequests;
 using Vaultly.Identity.Domain.AuthorizationRequests.Exceptions;
+using Vaultly.Identity.Domain.KnownDevices;
 using Vaultly.Identity.Domain.Sessions;
 using Vaultly.Identity.Domain.SignInMethods;
 using Vaultly.Identity.Domain.Users;
@@ -21,6 +22,7 @@ public sealed class RegisterWithPasswordHandler(
     IAuthorizationRequestRepository authorizationRequestRepository,
     IUserRepository userRepository,
     ISessionRepository sessionRepository,
+    IKnownDeviceRepository knownDeviceRepository,
     ISignInSettingsRepository signInSettingsRepository,
     IUnitOfWork unitOfWork,
     IPasswordHasher passwordHasher,
@@ -33,6 +35,7 @@ public sealed class RegisterWithPasswordHandler(
     private readonly IAuthorizationRequestRepository _authorizationRequestRepository = authorizationRequestRepository;
     private readonly IUserRepository _userRepository = userRepository;
     private readonly ISessionRepository _sessionRepository = sessionRepository;
+    private readonly IKnownDeviceRepository _knownDeviceRepository = knownDeviceRepository;
     private readonly ISignInSettingsRepository _signInSettingsRepository = signInSettingsRepository;
     private readonly IUnitOfWork _unitOfWork = unitOfWork;
     private readonly IPasswordHasher _passwordHasher = passwordHasher;
@@ -68,11 +71,13 @@ public sealed class RegisterWithPasswordHandler(
             user.Id, new AuthMethod(SignInMethod.Password.Value), request.UserAgent, request.IpAddress, _tokenGenerator, _tokenHasher, _identityOptions, now);
         _sessionRepository.Add(started.Session);
         var redirectUrl = SignInCompletion.Complete(authorizationRequest, started.Session, _tokenGenerator, _tokenHasher, _identityOptions, now);
+        var deviceToken = DeviceRecognition.Remember(
+            _knownDeviceRepository, _tokenGenerator, _tokenHasher, user.Id, knownDevice: null, request.DeviceToken, now);
 
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 
         _logger.Information("Registered user {UserId} with a password, client {ClientId}", user.Id.Value, authorizationRequest.ClientId.Value);
 
-        return new AuthCallbackResult(redirectUrl, started.SsoToken, started.ExpiresAt);
+        return new AuthCallbackResult(redirectUrl, started.SsoToken, started.ExpiresAt, deviceToken);
     }
 }

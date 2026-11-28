@@ -23,7 +23,7 @@ public sealed class CancelPasswordResetHandler(
     public async Task Handle(CancelPasswordResetCommand request, CancellationToken cancellationToken)
     {
         var now = _clock.GetUtcNow();
-        if (PasswordResetTokens.HashOrNull(request.Token, _tokenHasher) is not { } tokenHash
+        if (SubmittedTokens.HashOrNull(request.Token, _tokenHasher) is not { } tokenHash
             || await _passwordResetRepository.GetByTokenHashAsync(tokenHash, cancellationToken) is not { } reset
             || !reset.IsPending(now))
         {

@@ -61,6 +61,7 @@ flowchart LR
 | `vaultly-login` cookie | Browser, web origin | HttpOnly, Secure, `SameSite=Lax`, encrypted: `state`, PKCE `code_verifier`, `returnUrl`; 10 min |
 | Access + refresh token | Redis (BFF) | Key = SHA-256 of the session id, value encrypted with ASP.NET Data Protection; expires with the refresh token |
 | `vaultly_sso` cookie | Browser, auth origin | HttpOnly, Secure, `SameSite=Lax`, random SSO token; only its hash is stored |
+| `vaultly_device` cookie | Browser, auth origin | HttpOnly, Secure, `SameSite=Strict`, path `/api/authorization-requests`, 1 year; random token marking a browser that signed in with a password; only its hash is stored |
 | `AuthorizationRequest` | Identity DB | Client, redirect URI, client `state`, PKCE challenge; 10 min |
 | `Session` | Identity DB | User sign-in = SSO session (12 h), owns auth codes and refresh tokens |
 | `AuthCode` | Identity DB | Hashed, single use, 2 min, bound to client + redirect URI + PKCE challenge |
@@ -68,7 +69,9 @@ flowchart LR
 | Access token | JWT (RS256) | 15 min, claims `sub` (user), `sid` (session), `role` (`user` or `admin`), `email`, `name`, `amr`; `aud` `vaultly.api`; validated by the gateway with the auth service's `/.well-known/jwks.json`. Claim names and roles: `Vaultly.Identity.PublicTypes` |
 | Internal token | JWT (RS256), never leaves the server side | Issued by the gateway per forwarded request: `iss` gateway, `aud` = the called service, only `sub`, `sid`, `role`; at most 5 min and never past the access token's expiry; validated with the gateway's `/.well-known/jwks.json` |
 | User role | Identity DB | `user` (default) or `admin`; admins use the admin console. At least one admin always remains |
-| Password | Identity DB | Only a salted PBKDF2 hash, plus the count of failed sign-ins and the end of a lockout |
+| Password | Identity DB | Only a salted PBKDF2 hash and when it was set, in its own `UserPasswords` table (1:1 with the user) |
+| Known device | Identity DB | `KnownDevices`: user, hash of the device cookie, created and last used |
+| Sign-in throttle | Identity DB | `SignInThrottles`: per account and source (a known device, or else the client address): wrong passwords in a row and the end of a pause |
 | `PasswordReset` | Identity DB | Emailed reset link: user, SHA-256 hash of the token, issued/expires (30 min), used or cancelled time. Only the newest pending link of a user works |
 | Sign-in settings | Identity DB | One row listing the sign-in methods admins switched off; every other method is on |
 
@@ -308,10 +311,16 @@ sequenceDiagram
 - Passwords are 12–128 characters, hashed with ASP.NET Core Identity's `PasswordHasher` (PBKDF2, per-password salt,
   upgraded on sign-in when the format changes). They are never logged.
 - A failed sign-in always answers `invalid_credentials`, whether the email is unknown, the account has no password or
-  is paused, after the same hashing work, so responses do not reveal which accounts exist.
-- Five wrong passwords in a row pause password sign-in for that account for 15 minutes. Both endpoints are also
-  rate-limited per client address (20 per minute). Behind the login UI's proxy that address is the proxy's until
-  forwarded headers are configured.
+  the source is paused, after the same hashing work, so responses do not reveal which accounts exist.
+- **Nobody else can lock you out.** Wrong passwords are counted per account *and source*: a browser that has signed in
+  with the password before is a known device (`vaultly_device` cookie, only its hash stored); any other browser is told
+  apart by its client address. Five wrong passwords in a row pause only that source for 15 minutes; the right password
+  clears its count. Someone guessing from their own address or browser can never pause the owner's known browser.
+  A new device token is issued for every newly known browser, never adopted from the request, so a planted cookie cannot
+  make someone else's guesses count against the owner's device. A password reset clears every paused source.
+- Both endpoints are also rate-limited per client address (20 per minute). The client address comes from
+  `X-Forwarded-For` of the trusted proxies (`ForwardedHeaders:KnownNetworks`; loopback always), so behind the login
+  UI's nginx or Vite proxy it is the browser's, not the proxy's.
 - Registration rejects an email that already has an account (`409 email_taken`). Accounts created with a password are
   **unverified** (there is no email verification yet). If someone later signs in with a provider that verified the
   same email, the Identity service removes the password from that account and ends its sessions before linking the
@@ -339,7 +348,7 @@ sequenceDiagram
     M-->>U: email
     U->>UI: /reset-password?token=t&request=id
     UI->>A: POST /api/password-reset (X-CSRF: 1) token, password
-    Note over A: link pending: mark it used, set the password,<br/>verify the email, clear the lockout, end every session
+    Note over A: link pending: mark it used, set the password,<br/>verify the email, clear paused sign-in sources, end every session
     A-->>UI: 204
     UI-->>U: "Your password was changed" + Sign in (/login?request=id)
     opt the user did not ask for it
@@ -408,7 +417,9 @@ stateDiagram-v2
 | Locking everyone out of the console | The last admin cannot be demoted | `RoleAssignment` |
 | Locking everyone out of signing in | The last configured, enabled sign-in method cannot be switched off | `SignInSettings.Disable` |
 | Signing in with a switched-off method | Checked when the provider login starts and again on its callback | `SignInMethodGuard` |
-| Password guessing | Per-account lockout after 5 failures (15 min); per-address rate limit on the password endpoints | `User.RecordFailedSignIn`, `PasswordEndpoints` |
+| Password guessing | 5 wrong passwords in a row pause that source (known device or client address) for 15 min; per-address rate limit on the password endpoints | `SignInThrottle`, `SignInWithPasswordHandler`, `PasswordEndpoints` |
+| Locking the owner out by guessing wrong on purpose | Failures count per source: a known device (`vaultly_device` cookie) is never paused by failures from elsewhere; device tokens are always issued, never adopted | `KnownDevice`, `DeviceRecognition`, `DeviceCookie` |
+| Spoofed client address | `X-Forwarded-For` is honoured only from configured proxy networks (and loopback) | `TrustedProxies`, `UseForwardedHeaders` |
 | Account enumeration through sign-in | One answer (`invalid_credentials`) and the same hashing work for every failure | `SignInWithPasswordHandler`, `IPasswordHasher.VerifyWithoutAccount` |
 | Taking over an account through password reset | Single-use 256-bit token, only its hash stored, 30 min, only the newest link valid; the owner can cancel it from the email; reset ends every session | `PasswordReset`, `ResetPasswordHandler` |
 | Account enumeration or mail flooding through password reset | Same 202 and message for every email; mail sent in the background; one mail per minute per account; per-address rate limit | `RequestPasswordResetHandler`, `PasswordReset.AllowsAnotherAt`, `PasswordEndpoints` |
@@ -449,6 +460,7 @@ stateDiagram-v2
 | `Identity:AuthorizationRequestTtlMinutes` | auth | 10 | |
 | `Identity:SsoSessionTtlHours` | auth | 12 | |
 | `Identity:PasswordResetTtlMinutes` | auth | 30 | How long an emailed reset link works |
+| `ForwardedHeaders:KnownNetworks` | auth | empty (loopback only) | Proxy networks (CIDR) whose `X-Forwarded-For` gives the client address for throttles and rate limits. Docker: `172.16.0.0/12` (the Compose network of the login UI's nginx) |
 | `Smtp:Host`, `Smtp:Port`, `Smtp:UseStartTls`, `Smtp:Username`, `Smtp:Password`, `Smtp:FromAddress`, `Smtp:FromName` | auth | empty host (= no emails, logged); Development: `localhost:1025` without TLS | Mail server for reset emails; password only via environment. Docker: Mailpit (`http://localhost:8025`) |
 | `Identity:BootstrapAdmin:Email` | auth | empty | First admin, applied at startup only while no admin exists. Docker: `BOOTSTRAP_ADMIN_EMAIL` in `auth/.env` |
 | `Identity:BootstrapAdmin:Password` | auth | empty | Optional password for that admin when it has none (environment only). Docker: `BOOTSTRAP_ADMIN_PASSWORD` |

@@ -36,6 +36,8 @@ services:
       Google__ClientSecret: ${GOOGLE_CLIENT_SECRET:-REPLACE_WITH_GOOGLE_CLIENT_SECRET}
       Identity__BootstrapAdmin__Email: ${BOOTSTRAP_ADMIN_EMAIL:-}
       Identity__BootstrapAdmin__Password: ${BOOTSTRAP_ADMIN_PASSWORD:-}
+      # The login UI's nginx reaches the API over the Compose network: trust its X-Forwarded-For.
+      ForwardedHeaders__KnownNetworks__0: 172.16.0.0/12
       Smtp__Host: mailpit
       Smtp__Port: 1025
       Smtp__UseStartTls: "false"

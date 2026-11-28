@@ -28,37 +28,19 @@ public sealed class UserPasswordTests
     }
 
     [Test]
-    public void RecordFailedSignIn_LocksAfterTooManyFailuresInARow()
+    public void SetPassword_RecordsWhenThePasswordWasSet()
     {
         var user = Register();
+        var later = Now.AddDays(3);
 
-        for (var attempt = 1; attempt < User.MaxFailedSignIns; attempt++)
-        {
-            user.RecordFailedSignIn(Now);
-        }
-
-        Assert.That(user.IsLockedOut(Now), Is.False);
-
-        user.RecordFailedSignIn(Now);
+        user.SetPassword(new PasswordHash("new"), later);
 
         Assert.Multiple(() =>
         {
-            Assert.That(user.IsLockedOut(Now), Is.True);
-            Assert.That(user.IsLockedOut(Now + User.LockoutDuration), Is.False);
-            Assert.That(user.DomainEvents.OfType<UserLockedOut>().Single().LockedUntil, Is.EqualTo(Now + User.LockoutDuration));
+            Assert.That(user.Password!.Hash, Is.EqualTo(new PasswordHash("new")));
+            Assert.That(user.Password.SetAt, Is.EqualTo(later));
+            Assert.That(user.DomainEvents.OfType<UserPasswordSet>(), Has.Exactly(1).Items);
         });
-    }
-
-    [Test]
-    public void RecordSuccessfulSignIn_ResetsTheFailureCount()
-    {
-        var user = Register();
-        user.RecordFailedSignIn(Now);
-        user.RecordFailedSignIn(Now);
-
-        user.RecordSuccessfulSignIn();
-
-        Assert.That(user.FailedSignInCount, Is.Zero);
     }
 
     [Test]
@@ -81,7 +63,7 @@ public sealed class UserPasswordTests
     public void SecureWithVerifiedEmail_ForAVerifiedAccount_KeepsThePassword()
     {
         var user = User.Create(new EmailAddress("ada@example.com"), new PersonName("Ada"), emailVerified: true, Now);
-        user.SetPassword(new PasswordHash("hash"));
+        user.SetPassword(new PasswordHash("hash"), Now);
 
         Assert.Multiple(() =>
         {
@@ -103,6 +85,7 @@ public sealed class UserPasswordTests
         {
             Assert.That(withoutPassword.HasPassword, Is.False);
             Assert.That(withPassword.PasswordHash, Is.EqualTo(new PasswordHash("new")));
+            Assert.That(withPassword.Password!.SetAt, Is.EqualTo(Now));
         });
     }
 

@@ -19,9 +19,11 @@ using Vaultly.Identity.Application.Security;
 using Vaultly.Identity.Domain.AuthorizationRequests;
 using Vaultly.Identity.Domain.AuthorizationRequests.Clients;
 using Vaultly.Identity.Domain.AuthorizationRequests.Exceptions;
+using Vaultly.Identity.Domain.KnownDevices;
 using Vaultly.Identity.Domain.OAuthStates;
 using Vaultly.Identity.Domain.Sessions;
 using Vaultly.Identity.Domain.SignInMethods;
+using Vaultly.Identity.Domain.SignInThrottles;
 using Vaultly.Identity.Domain.Users;
 using Vaultly.Identity.Domain.Users.Passwords;
 using Vaultly.Identity.Infrastructure.Security;
@@ -44,6 +46,8 @@ public sealed class PasswordSignInHandlerTests
     private Mock<ISignInSettingsRepository> _settings = null!;
     private Mock<IUnitOfWork> _unitOfWork = null!;
     private Mock<ITokenGenerator> _tokenGenerator = null!;
+    private InMemorySignInThrottles _throttles = null!;
+    private InMemoryKnownDevices _devices = null!;
     private AuthorizationRequest _request = null!;
     private Session? _startedSession;
 
@@ -56,7 +60,9 @@ public sealed class PasswordSignInHandlerTests
         _settings = new Mock<ISignInSettingsRepository>();
         _unitOfWork = new Mock<IUnitOfWork>();
         _tokenGenerator = new Mock<ITokenGenerator>();
-        _tokenGenerator.SetupSequence(x => x.GenerateToken(32)).Returns("sso-token").Returns("auth-code");
+        _tokenGenerator.SetupSequence(x => x.GenerateToken(32)).Returns("sso-token").Returns("auth-code").Returns("device-token");
+        _throttles = new InMemorySignInThrottles();
+        _devices = new InMemoryKnownDevices();
         _request = AuthorizationRequest.Create(
             new ClientId("vaultly-web"), new RedirectUri(Callback), new ClientState("client-state"), new CodeChallenge(Challenge), Now, Now.AddMinutes(10));
         _requests.Setup(x => x.GetByIdAsync(_request.Id, It.IsAny<CancellationToken>())).ReturnsAsync(_request);
@@ -68,7 +74,7 @@ public sealed class PasswordSignInHandlerTests
     public async Task SignIn_WithTheRightPassword_StartsAPasswordSessionAndRedirectsWithACode()
     {
         var user = UserWithPassword();
-        user.RecordFailedSignIn(Now);
+        await FailFromAddress(times: 1);
 
         var result = await CreateSignInHandler().Handle(SignIn("ada@example.com", GoodPassword), CancellationToken.None);
 
@@ -78,13 +84,16 @@ public sealed class PasswordSignInHandlerTests
             Assert.That(result.SsoToken, Is.EqualTo("sso-token"));
             Assert.That(_startedSession!.AuthMethod.Value, Is.EqualTo("password"));
             Assert.That(_startedSession.UserId, Is.EqualTo(user.Id));
-            Assert.That(user.FailedSignInCount, Is.Zero);
+            Assert.That(_throttles.Items, Is.Empty);
             Assert.That(_request.IsCompleted, Is.True);
+            Assert.That(result.DeviceToken, Is.EqualTo("device-token"));
+            Assert.That(_devices.Items.Single().UserId, Is.EqualTo(user.Id));
+            Assert.That(_devices.Items.Single().TokenHash, Is.EqualTo(new TokenHash("hash:device-token")));
         });
     }
 
     [Test]
-    public void SignIn_WithAWrongPassword_CountsTheFailureAndRefuses()
+    public void SignIn_WithAWrongPassword_CountsTheFailureAgainstTheAddressAndRefuses()
     {
         var user = UserWithPassword();
 
@@ -94,26 +103,75 @@ public sealed class PasswordSignInHandlerTests
         Assert.Multiple(() =>
         {
             Assert.That(ex!.Failure, Is.EqualTo(PasswordSignInFailure.InvalidCredentials));
-            Assert.That(user.FailedSignInCount, Is.EqualTo(1));
+            Assert.That(_throttles.Items.Single().UserId, Is.EqualTo(user.Id));
+            Assert.That(_throttles.Items.Single().Source, Is.EqualTo(SignInSource.ForAddress("127.0.0.1")));
+            Assert.That(_throttles.Items.Single().FailedCount, Is.EqualTo(1));
             Assert.That(_request.IsCompleted, Is.False);
         });
         _unitOfWork.Verify(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Test]
-    public void SignIn_WhileLockedOut_RefusesEvenTheRightPassword()
+    public async Task SignIn_FromALockedAddress_RefusesEvenTheRightPassword()
     {
-        var user = UserWithPassword();
-        for (var attempt = 0; attempt < User.MaxFailedSignIns; attempt++)
-        {
-            user.RecordFailedSignIn(Now);
-        }
+        UserWithPassword();
+        await FailFromAddress(times: SignInThrottle.MaxFailures);
 
         var ex = Assert.ThrowsAsync<PasswordSignInException>(() => CreateSignInHandler().Handle(
             SignIn("ada@example.com", GoodPassword), CancellationToken.None));
 
         Assert.That(ex!.Failure, Is.EqualTo(PasswordSignInFailure.InvalidCredentials));
         _sessions.Verify(x => x.Add(It.IsAny<Session>()), Times.Never);
+    }
+
+    [Test]
+    public async Task SignIn_FromAKnownDevice_IsNotPausedByFailuresFromElsewhere()
+    {
+        var user = UserWithPassword();
+        var device = KnownDevice.Register(user.Id, new TokenHash("hash:my-device"), Now.AddDays(-30));
+        _devices.Add(device);
+        await FailFromAddress(times: SignInThrottle.MaxFailures);
+
+        var result = await CreateSignInHandler().Handle(SignIn("ada@example.com", GoodPassword, deviceToken: "my-device"), CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(_startedSession!.UserId, Is.EqualTo(user.Id));
+            Assert.That(result.DeviceToken, Is.EqualTo("my-device"));
+            Assert.That(device.LastUsedAt, Is.EqualTo(Now));
+            Assert.That(_devices.Items, Has.Exactly(1).Items);
+        });
+    }
+
+    [Test]
+    public void SignIn_WithAWrongPasswordFromAKnownDevice_CountsAgainstThatDeviceOnly()
+    {
+        var user = UserWithPassword();
+        var device = KnownDevice.Register(user.Id, new TokenHash("hash:my-device"), Now.AddDays(-30));
+        _devices.Add(device);
+
+        Assert.ThrowsAsync<PasswordSignInException>(() => CreateSignInHandler().Handle(
+            SignIn("ada@example.com", "wrong password here", deviceToken: "my-device"), CancellationToken.None));
+
+        Assert.That(_throttles.Items.Single().Source, Is.EqualTo(SignInSource.ForDevice(device.Id)));
+    }
+
+    [Test]
+    public async Task SignIn_WithADeviceCookieThatIsNotThisUsers_CountsAsAnAddressAndIssuesANewCookie()
+    {
+        var user = UserWithPassword();
+        _devices.Add(KnownDevice.Register(UserId.New(), new TokenHash("hash:someone-else"), Now));
+        await FailFromAddress(times: SignInThrottle.MaxFailures, deviceToken: "someone-else");
+
+        var ex = Assert.ThrowsAsync<PasswordSignInException>(() => CreateSignInHandler().Handle(
+            SignIn("ada@example.com", GoodPassword, deviceToken: "someone-else"), CancellationToken.None));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(ex!.Failure, Is.EqualTo(PasswordSignInFailure.InvalidCredentials));
+            Assert.That(_throttles.Items.Single().Source, Is.EqualTo(SignInSource.ForAddress("127.0.0.1")));
+            Assert.That(_devices.Items.Where(x => x.UserId == user.Id), Is.Empty);
+        });
     }
 
     [TestCase("nobody@example.com", GoodPassword)]
@@ -166,6 +224,8 @@ public sealed class PasswordSignInHandlerTests
             Assert.That(Hasher.Verify(created.PasswordHash!, new Password(GoodPassword)), Is.EqualTo(PasswordVerification.Succeeded));
             Assert.That(_startedSession!.UserId, Is.EqualTo(created.Id));
             Assert.That(result.RedirectUrl, Does.StartWith(Callback));
+            Assert.That(result.DeviceToken, Is.EqualTo("device-token"));
+            Assert.That(_devices.Items.Single().UserId, Is.EqualTo(created.Id));
         });
         _unitOfWork.Verify(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
     }
@@ -262,16 +322,31 @@ public sealed class PasswordSignInHandlerTests
         _settings.Setup(x => x.FindAsync(It.IsAny<CancellationToken>())).ReturnsAsync(settings);
     }
 
-    private SignInWithPasswordCommand SignIn(string email, string password) => new(_request.Id.Value, email, password, "unit-test", "127.0.0.1");
+    private SignInWithPasswordCommand SignIn(string email, string password, string? deviceToken = null)
+        => new(_request.Id.Value, email, password, "unit-test", "127.0.0.1", deviceToken);
+
+    private async Task FailFromAddress(int times, string? deviceToken = null)
+    {
+        for (var attempt = 0; attempt < times; attempt++)
+        {
+            try
+            {
+                await CreateSignInHandler().Handle(SignIn("ada@example.com", "wrong password here", deviceToken), CancellationToken.None);
+            }
+            catch (PasswordSignInException)
+            {
+            }
+        }
+    }
 
     private RegisterWithPasswordCommand Register(string name, string email) => new(_request.Id.Value, name, email, GoodPassword, null, null);
 
     private SignInWithPasswordHandler CreateSignInHandler()
-        => new(_requests.Object, _users.Object, _sessions.Object, _settings.Object, _unitOfWork.Object, Hasher,
+        => new(_requests.Object, _users.Object, _sessions.Object, _devices, _throttles, _settings.Object, _unitOfWork.Object, Hasher,
             _tokenGenerator.Object, TokenHasher(), Clock(), Options(), Logger());
 
     private RegisterWithPasswordHandler CreateRegisterHandler()
-        => new(_requests.Object, _users.Object, _sessions.Object, _settings.Object, _unitOfWork.Object, Hasher,
+        => new(_requests.Object, _users.Object, _sessions.Object, _devices, _settings.Object, _unitOfWork.Object, Hasher,
             _tokenGenerator.Object, TokenHasher(), Clock(), Options(), Logger());
 
     private static IOptions<IdentityOptions> Options()

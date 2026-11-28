@@ -48,7 +48,7 @@ public sealed class UserReadService(IdentityDbContext dbContext) : IUserReadServ
                 x.EmailVerified,
                 x.CreatedAt,
                 Providers = x.ExternalIdentities.Select(e => e.ProviderId).Distinct().ToList(),
-                HasPassword = x.PasswordHash != null,
+                HasPassword = x.Password != null,
             })
             .ToListAsync(cancellationToken);
 

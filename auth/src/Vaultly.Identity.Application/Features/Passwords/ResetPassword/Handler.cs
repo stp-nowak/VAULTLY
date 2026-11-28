@@ -7,6 +7,7 @@ using Vaultly.Identity.Application.Security;
 using Vaultly.Identity.Domain.PasswordResets;
 using Vaultly.Identity.Domain.Sessions;
 using Vaultly.Identity.Domain.SignInMethods;
+using Vaultly.Identity.Domain.SignInThrottles;
 using Vaultly.Identity.Domain.Users;
 using Vaultly.Identity.Domain.Users.Passwords;
 
@@ -16,6 +17,7 @@ public sealed class ResetPasswordHandler(
     IPasswordResetRepository passwordResetRepository,
     IUserRepository userRepository,
     ISessionRepository sessionRepository,
+    ISignInThrottleRepository signInThrottleRepository,
     ISignInSettingsRepository signInSettingsRepository,
     IUnitOfWork unitOfWork,
     IPasswordHasher passwordHasher,
@@ -26,6 +28,7 @@ public sealed class ResetPasswordHandler(
     private readonly IPasswordResetRepository _passwordResetRepository = passwordResetRepository;
     private readonly IUserRepository _userRepository = userRepository;
     private readonly ISessionRepository _sessionRepository = sessionRepository;
+    private readonly ISignInThrottleRepository _signInThrottleRepository = signInThrottleRepository;
     private readonly ISignInSettingsRepository _signInSettingsRepository = signInSettingsRepository;
     private readonly IUnitOfWork _unitOfWork = unitOfWork;
     private readonly IPasswordHasher _passwordHasher = passwordHasher;
@@ -43,7 +46,13 @@ public sealed class ResetPasswordHandler(
 
         var now = _clock.GetUtcNow();
         reset.Redeem(now);
-        user.ResetPassword(_passwordHasher.Hash(password));
+        user.ResetPassword(_passwordHasher.Hash(password), now);
+
+        // Wrong guesses at the old password no longer say anything about the new one.
+        foreach (var throttle in await _signInThrottleRepository.GetAllForUserAsync(user.Id, cancellationToken))
+        {
+            _signInThrottleRepository.Remove(throttle);
+        }
 
         // Whoever knew the old password may still be signed in.
         foreach (var session in await _sessionRepository.GetActiveForUserAsync(user.Id, cancellationToken))
@@ -56,7 +65,7 @@ public sealed class ResetPasswordHandler(
     }
 
     private async Task<PasswordReset?> FindAsync(string token, CancellationToken cancellationToken)
-        => PasswordResetTokens.HashOrNull(token, _tokenHasher) is { } tokenHash
+        => SubmittedTokens.HashOrNull(token, _tokenHasher) is { } tokenHash
             ? await _passwordResetRepository.GetByTokenHashAsync(tokenHash, cancellationToken)
             : null;
 }

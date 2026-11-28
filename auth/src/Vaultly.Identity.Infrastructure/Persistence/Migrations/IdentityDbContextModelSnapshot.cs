@@ -17,7 +17,7 @@ partial class IdentityDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261128223140_AddPasswordResets";
+    public override string LastMigrationId => "20261128230103_AddSignInThrottlesAndUserPasswords";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -65,6 +65,33 @@ partial class IdentityDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("ExpiresAt");
 
                 b.ToTable("AuthorizationRequests");
+            });
+
+        modelBuilder.Entity("Vaultly.Identity.Domain.KnownDevices.KnownDevice", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTimeOffset>("LastUsedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("TokenHash")
+                    .IsRequired()
+                    .HasMaxLength(128)
+                    .HasColumnType("character varying(128)");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid");
+
+                b.HasKey("Id");
+
+                b.HasIndex("UserId", "TokenHash")
+                    .IsUnique();
+
+                b.ToTable("KnownDevices");
             });
 
         modelBuilder.Entity("Vaultly.Identity.Domain.OAuthStates.OAuthState", b =>
@@ -281,6 +308,38 @@ partial class IdentityDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("SignInSettings");
             });
 
+        modelBuilder.Entity("Vaultly.Identity.Domain.SignInThrottles.SignInThrottle", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
+
+                b.Property<int>("FailedCount")
+                    .HasColumnType("integer");
+
+                b.Property<DateTimeOffset?>("LockedUntil")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("SourceKey")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)");
+
+                b.Property<string>("SourceKind")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid");
+
+                b.HasKey("Id");
+
+                b.HasIndex("UserId", "SourceKind", "SourceKey")
+                    .IsUnique();
+
+                b.ToTable("SignInThrottles");
+            });
+
         modelBuilder.Entity("Vaultly.Identity.Domain.Users.ExternalIdentities.ExternalIdentity", b =>
             {
                 b.Property<Guid>("Id")
@@ -338,20 +397,10 @@ partial class IdentityDbContextModelSnapshot : ModelSnapshot
                 b.Property<bool>("EmailVerified")
                     .HasColumnType("boolean");
 
-                b.Property<int>("FailedSignInCount")
-                    .HasColumnType("integer");
-
-                b.Property<DateTimeOffset?>("LockedUntil")
-                    .HasColumnType("timestamp with time zone");
-
                 b.Property<string>("Name")
                     .IsRequired()
                     .HasMaxLength(200)
                     .HasColumnType("character varying(200)");
-
-                b.Property<string>("PasswordHash")
-                    .HasMaxLength(512)
-                    .HasColumnType("character varying(512)");
 
                 b.Property<string>("Role")
                     .IsRequired()
@@ -391,6 +440,32 @@ partial class IdentityDbContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("UserId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
+            });
+
+        modelBuilder.Entity("Vaultly.Identity.Domain.Users.User", b =>
+            {
+                b.OwnsOne("Vaultly.Identity.Domain.Users.Passwords.PasswordCredential", "Password", b1 =>
+                    {
+                        b1.Property<Guid>("UserId")
+                            .HasColumnType("uuid");
+
+                        b1.Property<string>("Hash")
+                            .IsRequired()
+                            .HasMaxLength(512)
+                            .HasColumnType("character varying(512)");
+
+                        b1.Property<DateTimeOffset>("SetAt")
+                            .HasColumnType("timestamp with time zone");
+
+                        b1.HasKey("UserId");
+
+                        b1.ToTable("UserPasswords");
+
+                        b1.WithOwner()
+                            .HasForeignKey("UserId");
+                    });
+
+                b.Navigation("Password");
             });
 
         modelBuilder.Entity("Vaultly.Identity.Domain.Sessions.Session", b =>

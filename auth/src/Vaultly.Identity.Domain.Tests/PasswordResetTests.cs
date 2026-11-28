@@ -115,21 +115,17 @@ public sealed class PasswordResetTests
     }
 
     [Test]
-    public void UserResetPassword_SetsThePasswordVerifiesTheEmailAndResumesSignIn()
+    public void UserResetPassword_SetsThePasswordAndVerifiesTheEmail()
     {
         var user = User.RegisterWithPassword(new EmailAddress("ada@example.com"), new PersonName("Ada"), new PasswordHash("old"), Now);
-        for (var attempt = 0; attempt < User.MaxFailedSignIns; attempt++)
-        {
-            user.RecordFailedSignIn(Now);
-        }
 
-        user.ResetPassword(new PasswordHash("new"));
+        user.ResetPassword(new PasswordHash("new"), Now.AddDays(1));
 
         Assert.Multiple(() =>
         {
             Assert.That(user.PasswordHash, Is.EqualTo(new PasswordHash("new")));
             Assert.That(user.EmailVerified, Is.True);
-            Assert.That(user.IsLockedOut(Now), Is.False);
+            Assert.That(user.Password!.SetAt, Is.EqualTo(Now.AddDays(1)));
             Assert.That(user.DomainEvents.OfType<UserPasswordSet>(), Has.Exactly(1).Items);
             Assert.That(user.DomainEvents.OfType<UserProfileUpdated>().Single().EmailVerified, Is.True);
         });
@@ -140,7 +136,7 @@ public sealed class PasswordResetTests
     {
         var user = User.Create(new EmailAddress("ada@example.com"), new PersonName("Ada"), emailVerified: true, Now);
 
-        user.ResetPassword(new PasswordHash("new"));
+        user.ResetPassword(new PasswordHash("new"), Now);
 
         Assert.Multiple(() =>
         {

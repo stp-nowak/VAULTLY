@@ -11,11 +11,6 @@ namespace Vaultly.Identity.Domain.Users;
 
 public sealed class User : AggregateRoot
 {
-    /// <summary>Failed password sign-ins in a row that pause password sign-in for <see cref="LockoutDuration"/>.</summary>
-    public const int MaxFailedSignIns = 5;
-
-    public static readonly TimeSpan LockoutDuration = TimeSpan.FromMinutes(15);
-
     private readonly List<ExternalIdentity> _externalIdentities = new();
 
     /// <summary>
@@ -31,12 +26,11 @@ public sealed class User : AggregateRoot
     public bool EmailVerified { get; private set; }
     public DateTimeOffset CreatedAt { get; private set; }
     public UserRole Role { get; private set; }
-    public PasswordHash? PasswordHash { get; private set; }
-    public int FailedSignInCount { get; private set; }
-    public DateTimeOffset? LockedUntil { get; private set; }
+    public PasswordCredential? Password { get; private set; }
 
     public bool IsAdmin => Role == UserRole.Admin;
-    public bool HasPassword => PasswordHash is not null;
+    public bool HasPassword => Password is not null;
+    public PasswordHash? PasswordHash => Password?.Hash;
 
     public IReadOnlyCollection<ExternalIdentity> ExternalIdentities => _externalIdentities.AsReadOnly();
 
@@ -65,47 +59,23 @@ public sealed class User : AggregateRoot
     public static User RegisterWithPassword(EmailAddress email, PersonName name, PasswordHash passwordHash, DateTimeOffset now)
     {
         var user = Create(email, name, emailVerified: false, now);
-        user.PasswordHash = passwordHash;
+        user.Password = PasswordCredential.Create(passwordHash, now);
         return user;
     }
 
-    public bool IsLockedOut(DateTimeOffset now) => LockedUntil > now;
-
-    /// <summary>Counts a wrong password; the <see cref="MaxFailedSignIns"/>th in a row pauses password sign-in.</summary>
-    public void RecordFailedSignIn(DateTimeOffset now)
+    public void SetPassword(PasswordHash passwordHash, DateTimeOffset now)
     {
-        FailedSignInCount++;
-        if (FailedSignInCount < MaxFailedSignIns)
-        {
-            return;
-        }
-
-        FailedSignInCount = 0;
-        LockedUntil = now + LockoutDuration;
-        RaiseDomainEvent(new UserLockedOut(Id, LockedUntil.Value));
-    }
-
-    public void RecordSuccessfulSignIn()
-    {
-        FailedSignInCount = 0;
-        LockedUntil = null;
-    }
-
-    public void SetPassword(PasswordHash passwordHash)
-    {
-        PasswordHash = passwordHash;
+        AssignPassword(passwordHash, now);
         RaiseDomainEvent(new UserPasswordSet(Id));
     }
 
     /// <summary>
     /// Sets a new password from a redeemed reset link (also the first password of an account without one). Following
-    /// the emailed link proves the user owns the email, so it becomes verified and a paused password sign-in resumes.
+    /// the emailed link proves the user owns the email, so it becomes verified.
     /// </summary>
-    public void ResetPassword(PasswordHash passwordHash)
+    public void ResetPassword(PasswordHash passwordHash, DateTimeOffset now)
     {
-        PasswordHash = passwordHash;
-        FailedSignInCount = 0;
-        LockedUntil = null;
+        AssignPassword(passwordHash, now);
         RaiseDomainEvent(new UserPasswordSet(Id));
 
         if (!EmailVerified)
@@ -118,10 +88,7 @@ public sealed class User : AggregateRoot
     /// <summary>Stores the same password hashed with newer parameters (no change for the user).</summary>
     public void UpgradePasswordHash(PasswordHash passwordHash)
     {
-        if (HasPassword)
-        {
-            PasswordHash = passwordHash;
-        }
+        Password?.Rehash(passwordHash);
     }
 
     public void ClearPassword()
@@ -131,10 +98,19 @@ public sealed class User : AggregateRoot
             return;
         }
 
-        PasswordHash = null;
-        FailedSignInCount = 0;
-        LockedUntil = null;
+        Password = null;
         RaiseDomainEvent(new UserPasswordRemoved(Id));
+    }
+
+    private void AssignPassword(PasswordHash passwordHash, DateTimeOffset now)
+    {
+        if (Password is null)
+        {
+            Password = PasswordCredential.Create(passwordHash, now);
+            return;
+        }
+
+        Password.Replace(passwordHash, now);
     }
 
     /// <summary>

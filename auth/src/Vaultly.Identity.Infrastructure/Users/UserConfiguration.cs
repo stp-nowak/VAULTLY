@@ -31,10 +31,18 @@ internal sealed class UserConfiguration : IEntityTypeConfiguration<User>
             .HasMaxLength(RoleMaxLength)
             .IsRequired();
         entity.Ignore(x => x.IsAdmin);
-        entity.Property(x => x.PasswordHash)
-            .HasConversion(hash => hash!.Value, value => new PasswordHash(value))
-            .HasMaxLength(PasswordHash.MaxLength);
+        entity.OwnsOne(x => x.Password, password =>
+        {
+            password.ToTable("UserPasswords");
+            password.WithOwner().HasForeignKey("UserId");
+            password.HasKey("UserId");
+            password.Property(x => x.Hash)
+                .HasConversion(hash => hash.Value, value => new PasswordHash(value))
+                .HasMaxLength(PasswordHash.MaxLength)
+                .IsRequired();
+        });
         entity.Ignore(x => x.HasPassword);
+        entity.Ignore(x => x.PasswordHash);
         entity.HasIndex(x => x.Email).IsUnique();
         entity.HasMany(x => x.ExternalIdentities)
             .WithOne()
