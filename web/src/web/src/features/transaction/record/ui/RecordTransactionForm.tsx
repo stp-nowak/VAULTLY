@@ -22,7 +22,10 @@ interface RecordTransactionFormProps {
   onRecorded?: () => void;
 }
 
-const failureByStatus: Record<number, 'accountClosed' | 'accountUnknown'> = { 404: 'accountUnknown', 409: 'accountClosed' };
+const failureByStatus: Record<number, 'accountClosed' | 'accountUnknown'> = {
+  404: 'accountUnknown',
+  409: 'accountClosed',
+};
 
 export function RecordTransactionForm({ accountId, accounts, onRecorded }: RecordTransactionFormProps) {
   const { t } = useTranslation(['features/transaction/record', 'domain/transaction', 'common']);

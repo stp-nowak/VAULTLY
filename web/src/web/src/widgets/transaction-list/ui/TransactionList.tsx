@@ -4,7 +4,12 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { Account } from '@/domain/account';
-import { TransactionStateBadge, transactionsQueryOptions, type Transaction, type TransactionFilters } from '@/domain/transaction';
+import {
+  TransactionStateBadge,
+  transactionsQueryOptions,
+  type Transaction,
+  type TransactionFilters,
+} from '@/domain/transaction';
 import { ChangeTransactionButton } from '@/features/transaction/change';
 import { DeleteTransactionButton } from '@/features/transaction/delete';
 import { useIntlLocale } from '@/shared/i18n';
@@ -45,7 +50,9 @@ export function TransactionList({ accounts, filters }: TransactionListProps) {
 
   return (
     <div className="grid min-w-0 gap-4">
-      {notices[state] !== null && <StatusNotice tone={state === 'error' ? 'error' : 'info'}>{notices[state]}</StatusNotice>}
+      {notices[state] !== null && (
+        <StatusNotice tone={state === 'error' ? 'error' : 'info'}>{notices[state]}</StatusNotice>
+      )}
       {failure !== null && <StatusNotice tone="error">{failure}</StatusNotice>}
 
       {state === 'list' && (
@@ -66,7 +73,9 @@ export function TransactionList({ accounts, filters }: TransactionListProps) {
           <tbody>
             {transactions.map((transaction) => (
               <tr className={cn(transaction.status === 'rejected' && 'text-muted')} key={transaction.id}>
-                <td className="whitespace-nowrap max-md:order-3 max-md:text-sm max-md:text-muted">{formatDay(transaction.bookedOn, locale)}</td>
+                <td className="whitespace-nowrap max-md:order-3 max-md:text-sm max-md:text-muted">
+                  {formatDay(transaction.bookedOn, locale)}
+                </td>
                 <td className="max-md:order-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <span>{transaction.description}</span>
@@ -74,7 +83,11 @@ export function TransactionList({ accounts, filters }: TransactionListProps) {
                   </div>
                   {transaction.note !== null && <p className="mt-1 text-sm text-muted">{transaction.note}</p>}
                 </td>
-                {showAccount && <td className="max-md:order-4 max-md:text-right max-md:text-sm max-md:text-muted">{accountName(transaction)}</td>}
+                {showAccount && (
+                  <td className="max-md:order-4 max-md:text-right max-md:text-sm max-md:text-muted">
+                    {accountName(transaction)}
+                  </td>
+                )}
                 <td
                   className={cn(
                     'text-right whitespace-nowrap tabular-nums max-md:order-2',

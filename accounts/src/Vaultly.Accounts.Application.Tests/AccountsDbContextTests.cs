@@ -1,6 +1,6 @@
-using NUnit.Framework;
-
 using Microsoft.EntityFrameworkCore;
+
+using NUnit.Framework;
 
 using Vaultly.Accounts.Infrastructure.Persistence;
 

@@ -16,7 +16,14 @@ vi.mock('@/shared/lib', async (importOriginal) => ({
 function respondWith(overrides: Record<string, unknown> = {}) {
   server.use(
     http.get('*/api/authorization-requests/:id', () =>
-      HttpResponse.json({ clientName: 'Vaultly', id: '8f1c', passwordSignIn: true, providers: [], status: 'pending', ...overrides }),
+      HttpResponse.json({
+        clientName: 'Vaultly',
+        id: '8f1c',
+        passwordSignIn: true,
+        providers: [],
+        status: 'pending',
+        ...overrides,
+      }),
     ),
   );
 }
@@ -53,25 +60,34 @@ describe('RegisterPage', () => {
 
     await fillIn();
 
-    await vi.waitFor(() => expect(navigateToUrl).toHaveBeenCalledWith('https://app.test/api/auth/callback?code=c&state=s'));
+    await vi.waitFor(() =>
+      expect(navigateToUrl).toHaveBeenCalledWith('https://app.test/api/auth/callback?code=c&state=s'),
+    );
     expect(sent).toEqual({ email: 'ada@example.com', name: 'Ada Lovelace', password: 'correct horse battery staple' });
   });
 
   it('suggests signing in when the email already has an account', async () => {
     respondWith();
     server.use(
-      http.post('*/api/authorization-requests/:id/registration', () => HttpResponse.json({ error: 'email_taken' }, { status: 409 })),
+      http.post('*/api/authorization-requests/:id/registration', () =>
+        HttpResponse.json({ error: 'email_taken' }, { status: 409 }),
+      ),
     );
     await renderRegister();
 
     await fillIn();
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('An account with this email already exists. Sign in instead.');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'An account with this email already exists. Sign in instead.',
+    );
     expect(navigateToUrl).not.toHaveBeenCalled();
   });
 
   it('says registering is unavailable when password sign-in is switched off', async () => {
-    respondWith({ passwordSignIn: false, providers: [{ id: 'google', name: 'Google', startUrl: '/google/authorize?request=8f1c' }] });
+    respondWith({
+      passwordSignIn: false,
+      providers: [{ id: 'google', name: 'Google', startUrl: '/google/authorize?request=8f1c' }],
+    });
     await renderRegister();
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Creating an account with a password is not available.');

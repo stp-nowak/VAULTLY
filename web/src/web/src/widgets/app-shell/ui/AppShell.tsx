@@ -38,10 +38,23 @@ export function AppShell({ children }: AppShellProps) {
           <Link aria-label={t('common:brand.name')} className="hidden lg:block" to="/app">
             <BrandMark className="size-12" />
           </Link>
-          <nav aria-label={t('nav.label')} className="flex flex-1 justify-around py-1.5 lg:flex-col lg:justify-start lg:gap-3 lg:py-0">
+          <nav
+            aria-label={t('nav.label')}
+            className="flex flex-1 justify-around py-1.5 lg:flex-col lg:justify-start lg:gap-3 lg:py-0"
+          >
             {navLinks.map(({ exact, Icon, name, to }) => (
-              <Link activeOptions={{ exact }} className={cn(navItem, 'hover:text-ink aria-[current=page]:text-ink')} key={to} to={to}>
-                <span className={cn(navIcon, 'group-hover:bg-surface-raised group-aria-[current=page]:bg-accent-soft group-aria-[current=page]:text-accent')}>
+              <Link
+                activeOptions={{ exact }}
+                className={cn(navItem, 'hover:text-ink aria-[current=page]:text-ink')}
+                key={to}
+                to={to}
+              >
+                <span
+                  className={cn(
+                    navIcon,
+                    'group-hover:bg-surface-raised group-aria-[current=page]:bg-accent-soft group-aria-[current=page]:text-accent',
+                  )}
+                >
                   <Icon />
                 </span>
                 {t(`nav.${name}`)}

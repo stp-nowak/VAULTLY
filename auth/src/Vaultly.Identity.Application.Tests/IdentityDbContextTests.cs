@@ -92,4 +92,3 @@ public sealed class IdentityDbContextTests
         where TEntity : class
         => dbContext.Model.FindEntityType(typeof(TEntity))?.FindProperty(propertyName)?.GetMaxLength();
 }
-

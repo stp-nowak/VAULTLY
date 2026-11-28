@@ -1,7 +1,9 @@
 import { cn } from '../../lib/cn';
 
-export interface SwitchProps
-  extends Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, 'children' | 'onChange' | 'role' | 'type'> {
+export interface SwitchProps extends Omit<
+  React.ButtonHTMLAttributes<HTMLButtonElement>,
+  'children' | 'onChange' | 'role' | 'type'
+> {
   checked: boolean;
   /** Called with the new state when the switch is toggled. */
   onCheckedChange?: (checked: boolean) => void;
@@ -26,7 +28,10 @@ export function Switch({ checked, className, onCheckedChange, ...props }: Switch
     >
       <span
         aria-hidden
-        className={cn('size-5 rounded-full transition-transform', checked ? 'translate-x-6 bg-accent-ink' : 'translate-x-1 bg-muted')}
+        className={cn(
+          'size-5 rounded-full transition-transform',
+          checked ? 'translate-x-6 bg-accent-ink' : 'translate-x-1 bg-muted',
+        )}
       />
     </button>
   );

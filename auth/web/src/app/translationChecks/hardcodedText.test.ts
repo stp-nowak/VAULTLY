@@ -15,7 +15,10 @@ describe('UI texts', () => {
     const literals = results.flatMap((result) =>
       result.messages
         .filter((message) => message.ruleId === rule)
-        .map(({ line, message }) => `${path.relative(srcDir, result.filePath).split(path.sep).join('/')}:${line} ${message}`),
+        .map(
+          ({ line, message }) =>
+            `${path.relative(srcDir, result.filePath).split(path.sep).join('/')}:${line} ${message}`,
+        ),
     );
 
     expect(literals).toEqual([]);

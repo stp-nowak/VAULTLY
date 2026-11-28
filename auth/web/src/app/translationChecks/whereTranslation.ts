@@ -1,6 +1,7 @@
 import { findUsages, readSourceFiles, translationKeys, type TranslationKey } from './translationUsage';
 
-const usage = 'Usage: pnpm i18n:where <namespace:key>   e.g. features/login:errors, common:brand.name, brand.name (common)';
+const usage =
+  'Usage: pnpm i18n:where <namespace:key>   e.g. features/login:errors, common:brand.name, brand.name (common)';
 
 function parseQuery(query: string): TranslationKey {
   const separator = query.indexOf(':');

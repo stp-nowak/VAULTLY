@@ -51,7 +51,12 @@ export function startFakeMoneyApi() {
       .filter((transaction) => transaction.accountId === account.id && transaction.status !== 'rejected')
       .reduce((sum, transaction) => sum + transaction.postedAmount, 0);
   const accountDto = (account: FakeAccount) => ({ ...account, balance: balanceOf(account) });
-  const transactionDto = ({ postedAmount: _posted, seenPending: _seen, sequence: _sequence, ...transaction }: FakeTransaction) => {
+  const transactionDto = ({
+    postedAmount: _posted,
+    seenPending: _seen,
+    sequence: _sequence,
+    ...transaction
+  }: FakeTransaction) => {
     void _posted;
     void _seen;
     void _sequence;
@@ -64,7 +69,9 @@ export function startFakeMoneyApi() {
   const conflict = () => HttpResponse.json({ status: 409 }, { status: 409 });
 
   const settle = () => {
-    for (const transaction of transactions.filter((candidate) => candidate.status === 'pending' && candidate.seenPending)) {
+    for (const transaction of transactions.filter(
+      (candidate) => candidate.status === 'pending' && candidate.seenPending,
+    )) {
       const isClosed = findAccount(transaction.accountId)?.closedAt !== null;
       const steps = {
         change: () => Object.assign(transaction, { postedAmount: transaction.amount }),
@@ -86,7 +93,9 @@ export function startFakeMoneyApi() {
 
   server.use(
     http.get('*/api/accounts/net-worth', () => {
-      const currencies = [...new Set(accounts.filter((account) => !account.closedAt).map((account) => account.currency))];
+      const currencies = [
+        ...new Set(accounts.filter((account) => !account.closedAt).map((account) => account.currency)),
+      ];
       return HttpResponse.json(
         currencies.map((currency) => {
           const balances = accounts
@@ -104,7 +113,12 @@ export function startFakeMoneyApi() {
     }),
     http.post('*/api/accounts', async ({ request }) => {
       const body = (await request.json()) as Omit<FakeAccount, 'closedAt' | 'id' | 'openedAt'>;
-      const account = { ...body, closedAt: null, id: `account-${accounts.length + 1}`, openedAt: '2026-11-01T10:00:00Z' };
+      const account = {
+        ...body,
+        closedAt: null,
+        id: `account-${accounts.length + 1}`,
+        openedAt: '2026-11-01T10:00:00Z',
+      };
       accounts.push(account);
       return HttpResponse.json(accountDto(account), { status: 201 });
     }),
@@ -156,7 +170,11 @@ export function startFakeMoneyApi() {
       const accountId = search.get('accountId');
       const matching = transactions
         .filter((t) => t.status !== 'deleted' && (!accountId || t.accountId === accountId))
-        .filter((t) => (!search.get('from') || t.bookedOn >= search.get('from')!) && (!search.get('to') || t.bookedOn <= search.get('to')!))
+        .filter(
+          (t) =>
+            (!search.get('from') || t.bookedOn >= search.get('from')!) &&
+            (!search.get('to') || t.bookedOn <= search.get('to')!),
+        )
         .sort((a, b) => b.bookedOn.localeCompare(a.bookedOn) || b.sequence - a.sequence);
       const items = matching.slice(start, start + limit);
       const nextCursor = start + limit < matching.length ? String(start + limit) : null;

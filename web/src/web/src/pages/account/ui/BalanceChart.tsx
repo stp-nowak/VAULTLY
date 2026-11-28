@@ -23,7 +23,12 @@ export function BalanceChart({ currency, series }: BalanceChartProps) {
   const [hovered, setHovered] = useState<number | null>(null);
   const chart = chartOf(series);
   const point = hovered === null ? null : chart.points[hovered];
-  const axis = new Intl.NumberFormat(locale, { currency, maximumFractionDigits: 2, notation: 'compact', style: 'currency' });
+  const axis = new Intl.NumberFormat(locale, {
+    currency,
+    maximumFractionDigits: 2,
+    notation: 'compact',
+    style: 'currency',
+  });
   const labels = chart.ticks.map((tick) => axis.format(tick.value));
   const widest = labels.reduce((longest, label) => (label.length > longest.length ? label : longest), '');
 
@@ -42,14 +47,21 @@ export function BalanceChart({ currency, series }: BalanceChartProps) {
       <div aria-hidden className="relative text-xs text-muted tabular-nums">
         <span className="invisible block whitespace-nowrap">{widest}</span>
         {chart.ticks.map((tick, index) => (
-          <span className="absolute right-0 -translate-y-1/2 whitespace-nowrap" key={tick.value} style={{ top: percentY(tick.y) }}>
+          <span
+            className="absolute right-0 -translate-y-1/2 whitespace-nowrap"
+            key={tick.value}
+            style={{ top: percentY(tick.y) }}
+          >
             {labels[index]}
           </span>
         ))}
       </div>
 
       <div
-        aria-label={t('history.chartLabel', { from: formatDay(chart.first.date, locale), to: formatDay(chart.last.date, locale) })}
+        aria-label={t('history.chartLabel', {
+          from: formatDay(chart.first.date, locale),
+          to: formatDay(chart.last.date, locale),
+        })}
         className="relative h-56 touch-none md:h-64"
         onPointerLeave={() => setHovered(null)}
         onPointerMove={hover}
@@ -61,7 +73,15 @@ export function BalanceChart({ currency, series }: BalanceChartProps) {
           viewBox={`0 0 ${chartSize.width} ${chartSize.height}`}
         >
           {chart.ticks.map((tick) => (
-            <line className="stroke-line" key={tick.value} vectorEffect="non-scaling-stroke" x1={0} x2={chartSize.width} y1={tick.y} y2={tick.y} />
+            <line
+              className="stroke-line"
+              key={tick.value}
+              vectorEffect="non-scaling-stroke"
+              x1={0}
+              x2={chartSize.width}
+              y1={tick.y}
+              y2={tick.y}
+            />
           ))}
           {chart.zeroY !== null && (
             <line
@@ -74,9 +94,22 @@ export function BalanceChart({ currency, series }: BalanceChartProps) {
               y2={chart.zeroY}
             />
           )}
-          <path className="fill-none stroke-accent" d={chart.path} strokeLinejoin="round" strokeWidth={2} vectorEffect="non-scaling-stroke" />
+          <path
+            className="fill-none stroke-accent"
+            d={chart.path}
+            strokeLinejoin="round"
+            strokeWidth={2}
+            vectorEffect="non-scaling-stroke"
+          />
           {point && (
-            <line className="stroke-line-strong" vectorEffect="non-scaling-stroke" x1={point.x} x2={point.x} y1={0} y2={chartSize.height} />
+            <line
+              className="stroke-line-strong"
+              vectorEffect="non-scaling-stroke"
+              x1={point.x}
+              x2={point.x}
+              y1={0}
+              y2={chartSize.height}
+            />
           )}
         </svg>
         {point && (

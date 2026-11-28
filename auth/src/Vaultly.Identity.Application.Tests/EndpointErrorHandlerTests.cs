@@ -147,5 +147,3 @@ public sealed class EndpointErrorHandlerTests
 
     private sealed class TestDomainException(string message) : DomainException(message);
 }
-
-

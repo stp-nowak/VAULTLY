@@ -1,10 +1,5 @@
 // Public API of the transaction domain slice. Mirrors the Transactions service (transactions/), reached via the web API.
-export {
-  hasPending,
-  pendingRefreshMs,
-  transactionQueryKeys,
-  transactionsQueryOptions,
-} from './api/transactionQueries';
+export { hasPending, pendingRefreshMs, transactionQueryKeys, transactionsQueryOptions } from './api/transactionQueries';
 export { transactionRoutes, transactionsPageSize } from './api/transactionsApi';
 export { draftOf, emptyDraft, readDraft } from './model/draft';
 export type { DraftProblem, TransactionDraft } from './model/draft';

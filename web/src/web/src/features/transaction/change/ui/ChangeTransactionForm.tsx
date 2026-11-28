@@ -27,7 +27,8 @@ export function ChangeTransactionForm({ onDone, transaction }: ChangeTransaction
   const [problem, setProblem] = useState<string | null>(null);
 
   const mutation = useMutation({
-    mutationFn: (values: TransactionValues) => sendJson<null>(transactionRoutes.transaction(transaction.id), 'PUT', values),
+    mutationFn: (values: TransactionValues) =>
+      sendJson<null>(transactionRoutes.transaction(transaction.id), 'PUT', values),
     onError: (error) => setProblem(t(statusOf(error) === 409 ? 'failed.busy' : 'failed.other')),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: transactionQueryKeys.all });

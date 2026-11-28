@@ -68,10 +68,13 @@ export function chartOf(series: DailyBalance[]): BalanceChartModel {
 
   const start = Date.parse(first.date);
   const span = Math.max(Date.parse(last.date) - start, dayMs);
-  const xOf = (date: string) => (series.length === 1 ? chartSize.width / 2 : ((Date.parse(date) - start) / span) * chartSize.width);
+  const xOf = (date: string) =>
+    series.length === 1 ? chartSize.width / 2 : ((Date.parse(date) - start) / span) * chartSize.width;
 
   const points = series.map((day) => ({ ...day, x: xOf(day.date), y: yOf(day.balance) }));
-  const stepped = points.map((point, index) => (index === 0 ? `M${point.x},${point.y}` : `H${point.x}V${point.y}`)).join('');
+  const stepped = points
+    .map((point, index) => (index === 0 ? `M${point.x},${point.y}` : `H${point.x}V${point.y}`))
+    .join('');
   const count = Math.round((top - bottom) / step);
   const ticks = Array.from({ length: count + 1 }, (_, index) => {
     const value = top - index * step;

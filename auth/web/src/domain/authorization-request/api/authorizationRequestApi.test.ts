@@ -19,9 +19,11 @@ describe('authorization request api', () => {
   });
 
   it('loads the request from the same origin with same-origin credentials', async () => {
-    const fetchMock = vi.fn().mockResolvedValue(
-      new Response(JSON.stringify(pendingRequest), { headers: { 'Content-Type': 'application/json' }, status: 200 }),
-    );
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(
+        new Response(JSON.stringify(pendingRequest), { headers: { 'Content-Type': 'application/json' }, status: 200 }),
+      );
     vi.stubGlobal('fetch', fetchMock);
 
     await getAuthorizationRequest('8f1c');
@@ -91,7 +93,9 @@ describe('authorization request api', () => {
         ),
       );
 
-      await expect(getAuthorizationRequest('8f1c')).rejects.toThrow('Authorization request contained an invalid provider.');
+      await expect(getAuthorizationRequest('8f1c')).rejects.toThrow(
+        'Authorization request contained an invalid provider.',
+      );
     },
   );
 });

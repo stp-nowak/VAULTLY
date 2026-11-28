@@ -12,7 +12,10 @@ export const accountQueryKeys = {
 };
 
 export function accountsQueryOptions(includeClosed = false) {
-  return queryOptions({ queryFn: () => getAccounts(includeClosed), queryKey: accountQueryKeys.accounts(includeClosed) });
+  return queryOptions({
+    queryFn: () => getAccounts(includeClosed),
+    queryKey: accountQueryKeys.accounts(includeClosed),
+  });
 }
 
 export function accountQueryOptions(id: string) {

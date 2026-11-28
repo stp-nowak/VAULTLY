@@ -103,4 +103,3 @@ public static class JwtPrivateKeyResolver
 /// Represents the resolved JWT signing key and where it was loaded from.
 /// </summary>
 public sealed record ResolvedJwtPrivateKey(string Pem, string SourceDescription);
-

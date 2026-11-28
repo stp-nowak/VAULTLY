@@ -11,7 +11,10 @@ export type UsersView = { kind: 'table'; page: UserPage; pageCount: number } | {
  * Derives what the users page shows from the users query. Data already on screen (e.g. the previous page while the
  * next one loads) keeps the table; a loaded page without users is "empty", or "no matches" when a search is active.
  */
-export function resolveUsersView(query: { data: UserPage | undefined; status: QueryStatus }, isSearching: boolean): UsersView {
+export function resolveUsersView(
+  query: { data: UserPage | undefined; status: QueryStatus },
+  isSearching: boolean,
+): UsersView {
   const page = query.data;
 
   if (!page) {
