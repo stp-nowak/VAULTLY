@@ -337,7 +337,7 @@ sequenceDiagram
     UI-->>U: "If an account with that email exists, we've sent it a link"
     A->>M: SMTP in the background: reset link + cancel link
     M-->>U: email
-    U->>UI: /reset-password?token=t&request=id (token removed from the address bar)
+    U->>UI: /reset-password?token=t&request=id
     UI->>A: POST /api/password-reset (X-CSRF: 1) token, password
     Note over A: link pending: mark it used, set the password,<br/>verify the email, clear the lockout, end every session
     A-->>UI: 204
@@ -360,8 +360,9 @@ sequenceDiagram
   so they can sign in either way. Following the link proves the user owns the email, so it becomes verified (the
   provider-takeover rule in section 6 then no longer removes this password).
 - **After a reset** every session of the account ends, so whoever knew the old password is signed out.
-- **The token stays out of logs and referrers:** it reaches the API only in a POST body, the reset and cancel pages
-  remove it from the address bar and send no referrer, and email bodies are never logged.
+- **The token stays out of logs and referrers:** it reaches the API only in a POST body, the pages send no referrer,
+  and email bodies are never logged. It stays in the page URL, so a refresh keeps working; the copy in the browser
+  history is useless once the link is used, replaced or 30 minutes old.
 - The cancel page cancels only when its button is pressed, because mail scanners open the links in emails.
 - The Identity service sends its own security emails (`IEmailQueue` → SMTP, `Smtp:*`). App notifications belong in a
   separate notifications service fed by integration events; reset links never travel over the message bus, where the
@@ -411,7 +412,7 @@ stateDiagram-v2
 | Account enumeration through sign-in | One answer (`invalid_credentials`) and the same hashing work for every failure | `SignInWithPasswordHandler`, `IPasswordHasher.VerifyWithoutAccount` |
 | Taking over an account through password reset | Single-use 256-bit token, only its hash stored, 30 min, only the newest link valid; the owner can cancel it from the email; reset ends every session | `PasswordReset`, `ResetPasswordHandler` |
 | Account enumeration or mail flooding through password reset | Same 202 and message for every email; mail sent in the background; one mail per minute per account; per-address rate limit | `RequestPasswordResetHandler`, `PasswordReset.AllowsAnotherAt`, `PasswordEndpoints` |
-| Reset token leaking from the browser | Token sent to the API only in a POST body, removed from the address bar, no referrer; email bodies never logged | `useConsumedSearchParam`, `index.html`, `nginx.conf.template`, `EmailMessage.ToString` |
+| Reset token leaking from the browser | Token sent to the API only in a POST body, no referrer; single-use and short-lived, so the copy left in the address bar and history expires with it; email bodies never logged | `index.html`, `nginx.conf.template`, `EmailMessage.ToString` |
 | Login CSRF on the password endpoints | `X-CSRF: 1` required; no CORS | `CsrfHeaderFilter` |
 | Pre-registering someone else's email | Unverified password accounts lose their password and sessions when a provider proves who owns the email | `User.SecureWithVerifiedEmail`, `HandleOAuthCallbackHandler` |
 | Login CSRF / forged callback | `state` bound to the encrypted `vaultly-login` cookie, compared in constant time | `AuthEndpoints.CallbackAsync` |
