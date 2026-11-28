@@ -4,15 +4,13 @@ import { Card, CenteredScreen, Eyebrow, StatusNotice } from '@vaultly/ui';
 import { useTranslation } from 'react-i18next';
 
 import { CancelPasswordReset } from '@/features/cancel-password-reset';
-import { useConsumedSearchParam } from '@/shared/lib';
 
 const cancelPasswordResetRoute = getRouteApi('/cancel-password-reset');
 
 /** Where the "didn't ask for this?" link of a reset email lands. */
 export function CancelPasswordResetPage() {
   const { t } = useTranslation(['pages/cancel-password-reset', 'common']);
-  const { token: linkToken } = cancelPasswordResetRoute.useSearch();
-  const token = useConsumedSearchParam('token', linkToken);
+  const { token } = cancelPasswordResetRoute.useSearch();
 
   return (
     <CenteredScreen>
