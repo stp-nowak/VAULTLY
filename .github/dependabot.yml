@@ -1,10 +1,11 @@
 version: 2
 
-# At most two version-update PRs per ecosystem each week: one for minor and patch updates, one for major updates
-# (which may need code changes). Security updates are grouped into one PR per ecosystem as soon as an advisory is
-# published. Docker images are not updated here (their vulnerabilities are reported by the `image` job of
-# `workflows/vulnerabilities.yml`): their tags (`10.0`, `17-alpine`) already float to the latest patch,
-# and a new major (.NET, Node, Postgres) is a deliberate platform upgrade, not a routine bump.
+# One version-update PR per ecosystem each week, with every minor and patch update. Major updates are ignored: they
+# are deliberate upgrades done by hand, together with the framework they belong to (e.g. .NET 11 and its packages).
+# A `major` group does not help: a package with both a minor and a major update joins the minor/patch group, and its
+# major is then opened as a separate PR anyway. Docker images are not updated here (their vulnerabilities are reported
+# by the `image` job of `workflows/vulnerabilities.yml`): their tags (`10.0`, `17-alpine`) already float to the latest
+# patch. Vulnerabilities in any dependency stay visible as Dependabot alerts.
 updates:
   - package-ecosystem: nuget
     directories:
@@ -17,28 +18,30 @@ updates:
     schedule:
       interval: weekly
       day: monday
+    ignore:
+      - dependency-name: '*'
+        update-types: [version-update:semver-major]
     groups:
       nuget-security:
         applies-to: security-updates
         patterns: ['*']
       nuget-minor-patch:
         update-types: [minor, patch]
-      nuget-major:
-        update-types: [major]
 
   - package-ecosystem: npm
     directory: /
     schedule:
       interval: weekly
       day: monday
+    ignore:
+      - dependency-name: '*'
+        update-types: [version-update:semver-major]
     groups:
       npm-security:
         applies-to: security-updates
         patterns: ['*']
       npm-minor-patch:
         update-types: [minor, patch]
-      npm-major:
-        update-types: [major]
 
   - package-ecosystem: github-actions
     directory: /
