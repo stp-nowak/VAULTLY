@@ -79,15 +79,20 @@ method cannot be switched off. `SignInMethodCatalog` lists every known method.
 Email + password is built in (always configured, admins can switch it off). Passwords (12–128 characters) are hashed
 with ASP.NET Core Identity's `PasswordHasher` behind `IPasswordHasher`; never log them (`Password.ToString()` hides
 the value, the commands redact it). A failed sign-in never tells whether the account exists: unknown email, account
-without a password and a paused account all answer `invalid_credentials` after the same hashing work. Five wrong
-passwords in a row pause password sign-in for 15 minutes. Accounts created with a password are unverified; when a
+without a password and a paused source all answer `invalid_credentials` after the same hashing work. The hash lives
+in its own `UserPasswords` table (`PasswordCredential`, owned by `User`). Wrong passwords are counted per account and
+source (`SignInThrottle`, own table): a browser that signed in with the password before is a `KnownDevice`
+(`vaultly_device` cookie, hash only, a new token for every newly known browser, never one the request sent), any
+other is told apart by its client address; five in a row pause only that source for 15 minutes, so nobody can lock
+the owner out of their known browser. The client address comes from `X-Forwarded-For` of trusted proxies only
+(`ForwardedHeaders:KnownNetworks`, loopback always). Accounts created with a password are unverified; when a
 provider with a verified email later signs in to such an account, its password is removed and its sessions ended
 (the registrant may not own the email).
 
 Password reset: a `PasswordReset` aggregate (own table) per emailed link stores only the token hash; it is valid for
 `Identity:PasswordResetTtlMinutes` (30), works once, and a user has at most one pending link (a new one cancels the
 previous; at most one mail per minute per account). Requesting one never reveals whether the account exists. Using it
-sets the password (also a first one for a provider-only account), verifies the email, clears the lockout and ends
+sets the password (also a first one for a provider-only account), verifies the email, clears paused sign-in sources and ends
 every session. The email also links to cancelling the link (`/cancel-password-reset`, cancels only on a button press
 because mail scanners open links). Emails go through `IEmailQueue`: an in-memory queue drained by a background
 service that sends over SMTP (`Smtp:*`, empty host = not sent, logged), so requests never wait for the mail server.
@@ -106,14 +111,16 @@ auth/
     ├── Vaultly.Identity.ApiContracts/      # referenced by API clients: token/revoke/sessions models, GrantType
     ├── Vaultly.Identity.Domain/            # Tactical DDD, one folder per aggregate (its entities, value objects,
     │   │                                   #   events, exceptions, repository port; one type per file):
-    │   ├── Users/                          #   User, EmailAddress, PersonName; ExternalIdentities/, Passwords/ (incl.
-    │   │                                   #   lockout), Roles/ (RoleAssignment keeps one admin)
+    │   ├── Users/                          #   User, EmailAddress, PersonName; ExternalIdentities/, Passwords/
+    │   │                                   #   (PasswordCredential), Roles/ (RoleAssignment keeps one admin)
     │   ├── Sessions/                       #   Session + SSO, token hashes; RefreshTokens/, AuthCodes/ (bound to client/PKCE)
     │   ├── AuthorizationRequests/          #   AuthorizationRequest for a client or the console; Clients/ (ClientId,
     │   │                                   #   RedirectUri, ClientState, CodeChallenge, ConsoleClient)
     │   ├── OAuthStates/                    #   OAuthState, CodeVerifier, Nonce
     │   ├── SignInMethods/                  #   SignInSettings, SignInMethod, ProviderId
     │   ├── PasswordResets/                 #   PasswordReset (emailed reset link, token hash only)
+    │   ├── KnownDevices/                   #   KnownDevice (browser that signed in with the password, cookie hash)
+    │   ├── SignInThrottles/                #   SignInThrottle, SignInSource (wrong passwords per account and source)
     │   └── InvalidValueException.cs        #   the only domain-wide type
     ├── Vaultly.Identity.Application/       # CQRS
     │   ├── Features/<Area>/<UseCase>/      #   Handler.cs + Command.cs or Query.cs (+ its DTOs):
@@ -132,8 +139,9 @@ auth/
     │   ├── Models/  Options/  Common/       #   Models: results shared across areas (TokenResult, AuthCallbackResult);
     │   │                                   #   Common: ClientRegistry, OAuthProtocolException (RFC 6749 errors)
     ├── Vaultly.Identity.Infrastructure/    # by the Domain's concepts: Users/, Sessions/, AuthorizationRequests/,
-    │                                       #   OAuthStates/, SignInMethods/, PasswordResets/ (repository, read service,
-    │                                       #   EF configuration); Email/ (SMTP via MailKit, queue, background sender);
+    │                                       #   OAuthStates/, SignInMethods/, PasswordResets/, KnownDevices/,
+    │                                       #   SignInThrottles/ (repository, read service, EF configuration);
+    │                                       #   Email/ (SMTP via MailKit, queue, background sender);
     │                                       #   ExternalLogin/ (Google client + options), Security/ (tokens, JWT,
     │                                       #   passwords); Persistence/ (DbContext, migrations)
     ├── Vaultly.Identity.Api/               # Minimal API → ISender; Program.cs is only the composition root

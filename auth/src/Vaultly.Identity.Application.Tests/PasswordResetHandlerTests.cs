@@ -14,6 +14,7 @@ using Vaultly.Identity.Application.Security;
 using Vaultly.Identity.Domain.PasswordResets;
 using Vaultly.Identity.Domain.Sessions;
 using Vaultly.Identity.Domain.SignInMethods;
+using Vaultly.Identity.Domain.SignInThrottles;
 using Vaultly.Identity.Domain.Users;
 using Vaultly.Identity.Domain.Users.ExternalIdentities;
 using Vaultly.Identity.Domain.Users.Passwords;
@@ -39,6 +40,7 @@ public sealed class PasswordResetHandlerTests
     private Mock<ITokenGenerator> _tokenGenerator = null!;
     private List<EmailMessage> _sent = null!;
     private List<PasswordReset> _added = null!;
+    private InMemorySignInThrottles _throttles = null!;
 
     [SetUp]
     public void SetUp()
@@ -54,6 +56,7 @@ public sealed class PasswordResetHandlerTests
         _tokenGenerator = new Mock<ITokenGenerator>();
         _tokenGenerator.Setup(x => x.GenerateToken(32)).Returns(Token);
         _sent = [];
+        _throttles = new InMemorySignInThrottles();
     }
 
     [Test]
@@ -185,6 +188,25 @@ public sealed class PasswordResetHandlerTests
         });
     }
 
+    [Test]
+    public async Task Reset_ClearsEveryPausedSourceOfTheAccount()
+    {
+        var user = UserWithPassword();
+        PendingReset(user);
+        var throttle = SignInThrottle.Start(user.Id, SignInSource.ForAddress("203.0.113.7"));
+        for (var attempt = 0; attempt < SignInThrottle.MaxFailures; attempt++)
+        {
+            throttle.RecordFailure(Now);
+        }
+
+        _throttles.Add(throttle);
+        _throttles.Add(SignInThrottle.Start(UserId.New(), SignInSource.ForAddress("203.0.113.7")));
+
+        await CreateResetHandler().Handle(new ResetPasswordCommand(Token, NewPassword), CancellationToken.None);
+
+        Assert.That(_throttles.Items.Select(x => x.UserId), Has.None.EqualTo(user.Id).And.Exactly(1).Items);
+    }
+
     [TestCase("unknown-token")]
     [TestCase("")]
     public void Reset_WithAnUnknownLink_IsRefused(string token)
@@ -283,7 +305,7 @@ public sealed class PasswordResetHandlerTests
             Logger());
 
     private ResetPasswordHandler CreateResetHandler()
-        => new(_resets.Object, _users.Object, _sessions.Object, _settings.Object, _unitOfWork.Object, Hasher, TokenHasher(), Clock(), Logger());
+        => new(_resets.Object, _users.Object, _sessions.Object, _throttles, _settings.Object, _unitOfWork.Object, Hasher, TokenHasher(), Clock(), Logger());
 
     private CancelPasswordResetHandler CreateCancelHandler() => new(_resets.Object, _unitOfWork.Object, TokenHasher(), Clock(), Logger());
 

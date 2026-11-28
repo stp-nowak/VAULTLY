@@ -63,6 +63,41 @@ public sealed class PasswordEndpointsTests
         _sender.Verify(x => x.Send(new SignInWithPasswordCommand(id, "", "", "browser", null), It.IsAny<CancellationToken>()), Times.Once);
     }
 
+    [Test]
+    public async Task SignIn_SendsTheDeviceCookieAndRenewsIt()
+    {
+        var id = Guid.NewGuid();
+        var httpContext = CreateHttpContext();
+        httpContext.Request.Headers.Cookie = $"{DeviceCookie.Name}=known-device";
+        _sender.Setup(x => x.Send(It.IsAny<SignInWithPasswordCommand>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(SignedIn with { DeviceToken = "known-device" });
+
+        await PasswordEndpoints.SignInAsync(id, new PasswordEndpoints.PasswordSignInRequest("ada@example.com", "pw"), httpContext, _sender.Object);
+
+        var cookies = httpContext.Response.Headers.SetCookie.ToString();
+        Assert.Multiple(() =>
+        {
+            Assert.That(cookies, Does.Contain($"{DeviceCookie.Name}=known-device"));
+            Assert.That(cookies, Does.Contain("path=/api/authorization-requests").IgnoreCase);
+            Assert.That(cookies, Does.Contain("httponly").IgnoreCase);
+            Assert.That(cookies, Does.Contain("samesite=strict").IgnoreCase);
+        });
+        _sender.Verify(
+            x => x.Send(It.Is<SignInWithPasswordCommand>(c => c.DeviceToken == "known-device"), It.IsAny<CancellationToken>()),
+            Times.Once);
+    }
+
+    [Test]
+    public async Task SignIn_WithoutADeviceToken_SetsNoDeviceCookie()
+    {
+        _sender.Setup(x => x.Send(It.IsAny<SignInWithPasswordCommand>(), It.IsAny<CancellationToken>())).ReturnsAsync(SignedIn);
+        var httpContext = CreateHttpContext();
+
+        await PasswordEndpoints.SignInAsync(Guid.NewGuid(), new PasswordEndpoints.PasswordSignInRequest("ada@example.com", "pw"), httpContext, _sender.Object);
+
+        Assert.That(httpContext.Response.Headers.SetCookie.ToString(), Does.Not.Contain(DeviceCookie.Name));
+    }
+
     private static IEnumerable<TestCaseData> Failures()
     {
         yield return new TestCaseData(PasswordSignInException.WrongCredentials(), 400, ApiError.InvalidCredentials);

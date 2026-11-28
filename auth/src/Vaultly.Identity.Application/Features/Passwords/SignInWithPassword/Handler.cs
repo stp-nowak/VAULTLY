@@ -10,8 +10,10 @@ using Vaultly.Identity.Application.Options;
 using Vaultly.Identity.Application.Security;
 using Vaultly.Identity.Domain.AuthorizationRequests;
 using Vaultly.Identity.Domain.AuthorizationRequests.Exceptions;
+using Vaultly.Identity.Domain.KnownDevices;
 using Vaultly.Identity.Domain.Sessions;
 using Vaultly.Identity.Domain.SignInMethods;
+using Vaultly.Identity.Domain.SignInThrottles;
 using Vaultly.Identity.Domain.Users;
 using Vaultly.Identity.Domain.Users.Passwords;
 
@@ -21,6 +23,8 @@ public sealed class SignInWithPasswordHandler(
     IAuthorizationRequestRepository authorizationRequestRepository,
     IUserRepository userRepository,
     ISessionRepository sessionRepository,
+    IKnownDeviceRepository knownDeviceRepository,
+    ISignInThrottleRepository signInThrottleRepository,
     ISignInSettingsRepository signInSettingsRepository,
     IUnitOfWork unitOfWork,
     IPasswordHasher passwordHasher,
@@ -33,6 +37,8 @@ public sealed class SignInWithPasswordHandler(
     private readonly IAuthorizationRequestRepository _authorizationRequestRepository = authorizationRequestRepository;
     private readonly IUserRepository _userRepository = userRepository;
     private readonly ISessionRepository _sessionRepository = sessionRepository;
+    private readonly IKnownDeviceRepository _knownDeviceRepository = knownDeviceRepository;
+    private readonly ISignInThrottleRepository _signInThrottleRepository = signInThrottleRepository;
     private readonly ISignInSettingsRepository _signInSettingsRepository = signInSettingsRepository;
     private readonly IUnitOfWork _unitOfWork = unitOfWork;
     private readonly IPasswordHasher _passwordHasher = passwordHasher;
@@ -53,12 +59,14 @@ public sealed class SignInWithPasswordHandler(
         authorizationRequest.EnsurePending(now);
 
         var password = ParseCredentials(request, out var email);
-        var user = await VerifyPasswordAsync(email, password, now, cancellationToken);
+        var (user, knownDevice) = await VerifyPasswordAsync(email, password, request, now, cancellationToken);
 
         var started = SsoSessions.Start(
             user.Id, new AuthMethod(SignInMethod.Password.Value), request.UserAgent, request.IpAddress, _tokenGenerator, _tokenHasher, _identityOptions, now);
         _sessionRepository.Add(started.Session);
         var redirectUrl = SignInCompletion.Complete(authorizationRequest, started.Session, _tokenGenerator, _tokenHasher, _identityOptions, now);
+        var deviceToken = DeviceRecognition.Remember(
+            _knownDeviceRepository, _tokenGenerator, _tokenHasher, user.Id, knownDevice, request.DeviceToken, now);
 
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 
@@ -68,7 +76,7 @@ public sealed class SignInWithPasswordHandler(
             started.Session.Id.Value,
             authorizationRequest.ClientId.Value);
 
-        return new AuthCallbackResult(redirectUrl, started.SsoToken, started.ExpiresAt);
+        return new AuthCallbackResult(redirectUrl, started.SsoToken, started.ExpiresAt, deviceToken);
     }
 
     // Malformed input is just a wrong password: it must not reveal anything the other failures do not.
@@ -85,10 +93,26 @@ public sealed class SignInWithPasswordHandler(
         }
     }
 
-    private async Task<User> VerifyPasswordAsync(EmailAddress email, Password password, DateTimeOffset now, CancellationToken cancellationToken)
+    // Wrong passwords pause only the source they come from (a known device, or else the client address), so nobody
+    // can lock the owner out of a browser they have signed in from before.
+    private async Task<(User User, KnownDevice? KnownDevice)> VerifyPasswordAsync(
+        EmailAddress email,
+        Password password,
+        SignInWithPasswordCommand request,
+        DateTimeOffset now,
+        CancellationToken cancellationToken)
     {
         var user = await _userRepository.GetByEmailAsync(email, cancellationToken);
-        if (user?.PasswordHash is not { } hash || user.IsLockedOut(now))
+        if (user?.PasswordHash is not { } hash)
+        {
+            _passwordHasher.VerifyWithoutAccount(password);
+            throw PasswordSignInException.WrongCredentials();
+        }
+
+        var knownDevice = await DeviceRecognition.FindAsync(_knownDeviceRepository, _tokenHasher, user.Id, request.DeviceToken, cancellationToken);
+        var source = knownDevice is null ? SignInSource.ForAddress(request.IpAddress) : SignInSource.ForDevice(knownDevice.Id);
+        var throttle = await _signInThrottleRepository.GetAsync(user.Id, source, cancellationToken);
+        if (throttle is not null && throttle.IsLockedOut(now))
         {
             _passwordHasher.VerifyWithoutAccount(password);
             throw PasswordSignInException.WrongCredentials();
@@ -97,9 +121,7 @@ public sealed class SignInWithPasswordHandler(
         var verification = _passwordHasher.Verify(hash, password);
         if (verification == PasswordVerification.Failed)
         {
-            user.RecordFailedSignIn(now);
-            await _unitOfWork.SaveChangesAsync(cancellationToken);
-            _logger.Warning("Wrong password for user {UserId}", user.Id.Value);
+            await RecordFailureAsync(user, source, throttle, now, cancellationToken);
             throw PasswordSignInException.WrongCredentials();
         }
 
@@ -108,7 +130,29 @@ public sealed class SignInWithPasswordHandler(
             user.UpgradePasswordHash(_passwordHasher.Hash(password));
         }
 
-        user.RecordSuccessfulSignIn();
-        return user;
+        if (throttle is not null)
+        {
+            _signInThrottleRepository.Remove(throttle);
+        }
+
+        return (user, knownDevice);
+    }
+
+    private async Task RecordFailureAsync(
+        User user,
+        SignInSource source,
+        SignInThrottle? throttle,
+        DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        if (throttle is null)
+        {
+            throttle = SignInThrottle.Start(user.Id, source);
+            _signInThrottleRepository.Add(throttle);
+        }
+
+        throttle.RecordFailure(now);
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+        _logger.Warning("Wrong password for user {UserId} from a {SignInSourceKind}", user.Id.Value, source.Kind);
     }
 }

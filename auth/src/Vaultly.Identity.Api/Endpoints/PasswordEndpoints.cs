@@ -113,13 +113,20 @@ public static class PasswordEndpoints
 
     internal static Task<IResult> SignInAsync(Guid id, PasswordSignInRequest body, HttpContext context, ISender sender)
         => SignInBrowserAsync(context, () => sender.Send(
-            new SignInWithPasswordCommand(id, body.Email ?? string.Empty, body.Password ?? string.Empty, UserAgent(context), IpAddress(context)),
+            new SignInWithPasswordCommand(
+                id, body.Email ?? string.Empty, body.Password ?? string.Empty, UserAgent(context), IpAddress(context), DeviceCookie.Read(context.Request)),
             context.RequestAborted));
 
     internal static Task<IResult> RegisterAsync(Guid id, RegistrationRequest body, HttpContext context, ISender sender)
         => SignInBrowserAsync(context, () => sender.Send(
             new RegisterWithPasswordCommand(
-                id, body.Name ?? string.Empty, body.Email ?? string.Empty, body.Password ?? string.Empty, UserAgent(context), IpAddress(context)),
+                id,
+                body.Name ?? string.Empty,
+                body.Email ?? string.Empty,
+                body.Password ?? string.Empty,
+                UserAgent(context),
+                IpAddress(context),
+                DeviceCookie.Read(context.Request)),
             context.RequestAborted));
 
     private static async Task<IResult> SignInBrowserAsync(HttpContext context, Func<Task<AuthCallbackResult>> signIn)
@@ -128,6 +135,11 @@ public static class PasswordEndpoints
         {
             var result = await signIn();
             SsoCookie.Set(context.Response, result.SsoToken, result.SsoExpiresAt);
+            if (result.DeviceToken is { } deviceToken)
+            {
+                DeviceCookie.Set(context.Response, deviceToken);
+            }
+
             return Results.Ok(new { redirectUrl = result.RedirectUrl });
         }
         catch (PasswordSignInException ex) when (ex.Failure == PasswordSignInFailure.EmailTaken)

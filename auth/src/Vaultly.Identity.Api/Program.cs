@@ -76,9 +76,13 @@ builder.Services
 
 builder.Services.AddAuthorization();
 builder.Services.AddPasswordRateLimiting();
+builder.Services.AddTrustedProxies(builder.Configuration);
 builder.Services.ConfigureHttpJsonOptions(options => ApiJson.Configure(options.SerializerOptions));
 
 var app = builder.Build();
+
+// First, so the rate limiter and the sign-in throttles see the browser's address, not the login UI's proxy.
+app.UseForwardedHeaders();
 
 if (app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
 {

@@ -13,7 +13,8 @@ public sealed record RegisterWithPasswordCommand(
     string Email,
     string Password,
     string? UserAgent,
-    string? IpAddress) : ICommand<AuthCallbackResult>
+    string? IpAddress,
+    string? DeviceToken = null) : ICommand<AuthCallbackResult>
 {
     public override string ToString() => $"{nameof(RegisterWithPasswordCommand)} {{ AuthorizationRequestId = {AuthorizationRequestId} }}";
 }

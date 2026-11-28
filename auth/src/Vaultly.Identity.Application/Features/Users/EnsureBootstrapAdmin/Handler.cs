@@ -41,18 +41,19 @@ public sealed class EnsureBootstrapAdminHandler(
             return;
         }
 
+        var now = _clock.GetUtcNow();
         var email = new EmailAddress(_options.Email);
         var user = await _userRepository.GetByEmailAsync(email, cancellationToken);
         if (user is null)
         {
             // Treated as verified: the operator vouches for this address.
-            user = User.Create(email, NameFrom(email), emailVerified: true, _clock.GetUtcNow());
+            user = User.Create(email, NameFrom(email), emailVerified: true, now);
             _userRepository.Add(user);
         }
 
         if (!string.IsNullOrEmpty(_options.Password) && !user.HasPassword)
         {
-            user.SetPassword(_passwordHasher.Hash(new Password(_options.Password)));
+            user.SetPassword(_passwordHasher.Hash(new Password(_options.Password)), now);
         }
 
         RoleAssignment.Assign(user, UserRole.Admin, adminCount);
