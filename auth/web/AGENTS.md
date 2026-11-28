@@ -14,6 +14,9 @@
 |---|---|---|
 | `/login?request=<id>` | `pages/login` | Loads the authorization request; `pending` → "Sign in to {clientName}" + one "Continue with {name}" button per provider (full-page navigation to `startUrl`). Missing `request`, 404, `expired` or `completed` → "This sign-in link is no longer valid…". Loading → "Loading…"; network/5xx → "We couldn't load the sign-in page…". |
 | `/register?request=<id>` | `pages/register` | "Create your {clientName} account": name, email and password (`features/register-with-password`), link back to sign-in. Notices as on `/login`; password sign-in switched off → "not available". |
+| `/forgot-password?request=<id>` | `pages/forgot-password` | "Forgot your password?": email form (`features/request-password-reset`); afterwards always "If an account with that email exists, we've sent it a link…" (never reveals whether it exists). "Back to sign in" when there is a `request`. Linked from `/login` below the password form. |
+| `/reset-password?token=<t>&request=<id>` | `pages/reset-password` | Lands from the reset email: new password form (`features/reset-password`), then "Your password was changed…" + "Sign in" (`/login?request=<id>`) or "Go back to the app and sign in." No `token` → "not valid" + link to ask again. |
+| `/cancel-password-reset?token=<t>` | `pages/cancel-password-reset` | "Didn't ask to reset your password?" + button (`features/cancel-password-reset`); cancels only on the button press (mail scanners open links). |
 | `/error?code=<code>` | `pages/sign-in-error` | "Sign-in didn't complete" + message for `login_failed`, `access_denied`, `invalid_request`, `request_expired` (anything else → `login_failed`). |
 | `/logged-out` | `pages/logged-out` | "You're signed out." |
 | `/` | — | Redirects to `/logged-out`. |
@@ -42,6 +45,11 @@ ids such as `8e10` into numbers.
   navigates there). Errors `{ error }` are mapped to messages per feature (`signInFailureOf`); a failed sign-in never
   says whether the account exists.
 - `startUrl` must be a same-origin path (`/…`); anything else is rejected by the parser.
+- Password reset: `POST /api/password-reset/requests` `{ email, request? }` → 202 (same for unknown emails);
+  `POST /api/password-reset` `{ token, password }` → 204, errors `reset_link_invalid`, `weak_password`,
+  `sign_in_method_disabled`; `POST /api/password-reset/cancellation` `{ token }` → 204. The token only ever goes to the
+  API in a POST body; the reset and cancel pages remove it from the address bar (`hideSearchParam`), and the pages
+  send no referrer (`<meta name="referrer">` in `index.html`, `Referrer-Policy` in `nginx.conf.template`).
 - Server-side sign-in failures redirect the browser to `/error?code=<code>`; sign-out ends on `/logged-out`.
 
 Client, parser, types and `authorizationRequestQueryOptions` live in `src/domain/authorization-request`.
@@ -89,6 +97,8 @@ Admin console (`X-CSRF: 1` required; 401 = no SSO session, 403 = not an admin):
   - `features/toggle-sign-in-method` — the sign-in method switch.
   - `features/sign-in-with-provider` — the provider buttons (user action).
   - `features/sign-in-with-password`, `features/register-with-password` — the email and password forms.
+  - `features/request-password-reset`, `features/reset-password`, `features/cancel-password-reset` — the password
+    reset forms. Password length limits: `minPasswordLength`/`maxPasswordLength` in `shared/lib`.
   - `features/assign-user-role` — the role select; writes are mutations in `features/*/api`.
   - `widgets/console-shell` — frame of the admin console pages.
 - **Styling**: Tailwind CSS v4 + `@vaultly/ui` only (`Button`, `Card`, `CenteredScreen`, `Eyebrow`, `StatusNotice`, …,

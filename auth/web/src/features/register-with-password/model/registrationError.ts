@@ -1,8 +1,5 @@
 import { signInFailureOf, type SignInFailure } from '@/domain/authorization-request';
 
-/** Fewest characters the Identity service accepts in a password. */
-export const minPasswordLength = 12;
-
 export type RegistrationErrorKey =
   | 'common:errors.tooManyAttempts'
   | 'domain/authorization-request:invalidLink'

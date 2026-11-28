@@ -23,13 +23,13 @@ starts everything; open http://localhost:5173. To sign in, first copy `auth/.env
 the Google OAuth client (redirect URI `http://localhost:5096/google/callback`). Put your Google email in
 `BOOTSTRAP_ADMIN_EMAIL` there to become the first admin of the Identity admin console (http://localhost:5174/admin);
 add `BOOTSTRAP_ADMIN_PASSWORD` to sign in to it with a password instead. Anyone can also create an account with email
-and password on the sign-in page.
+and password on the sign-in page. Password reset emails are caught by Mailpit: read them at http://localhost:8025.
 
 Each service has its own compose file with only what that service alone needs, so it can be started on its own:
 
 | Command | Starts | Host ports |
 |---|---|---|
-| `docker compose -f auth/docker-compose.yml up --build` | Identity API, login UI, Identity Postgres | 5096, 5174, 5432 |
+| `docker compose -f auth/docker-compose.yml up --build` | Identity API, login UI, Identity Postgres, Mailpit (catches its emails) | 5096, 5174, 5432, 8025 (mail UI), 1025 (SMTP) |
 | `docker compose -f web/docker-compose.yml up --build` | web SPA, web API, its Redis | 5173, 5180, 6379 |
 | `docker compose -f gateway/docker-compose.yml up --build` | API gateway | 5000 |
 | `docker compose -f accounts/docker-compose.yml up --build` | Accounts API, Accounts Postgres (needs RabbitMQ from `infra`) | 5101, 5433 |

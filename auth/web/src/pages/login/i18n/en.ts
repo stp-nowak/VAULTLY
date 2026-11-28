@@ -1,4 +1,5 @@
 export const en = {
+  forgotPassword: 'Forgot your password?',
   heading: 'Sign in to {{client}}',
   newHere: 'New here? <action>Create an account</action>',
   notices: {

@@ -32,6 +32,9 @@ public sealed class IdentityOptions
     /// <summary>Maximum lifetime of the single sign-on session (cookie on the auth domain).</summary>
     public int SsoSessionTtlHours { get; set; } = 12;
 
+    /// <summary>How long an emailed password reset link stays valid.</summary>
+    public int PasswordResetTtlMinutes { get; set; } = 30;
+
     /// <summary>The first admin, set up at startup while the service has no admin at all.</summary>
     public BootstrapAdminOptions BootstrapAdmin { get; set; } = new();
 
@@ -43,6 +46,17 @@ public sealed class IdentityOptions
 
     /// <summary>The admin console, part of the login UI.</summary>
     public string ResolveConsoleUrl() => $"{ResolveLoginUiBaseUrl()}/admin";
+
+    /// <summary>The login UI page where an emailed reset link sets a new password, returning to the sign-in it started from.</summary>
+    public Uri ResolvePasswordResetUrl(string token, Guid? authorizationRequestId)
+    {
+        var request = authorizationRequestId is { } id ? $"&request={id}" : string.Empty;
+        return new Uri($"{ResolveLoginUiBaseUrl()}/reset-password?token={Uri.EscapeDataString(token)}{request}");
+    }
+
+    /// <summary>The login UI page where the recipient of a reset link they did not ask for cancels it.</summary>
+    public Uri ResolvePasswordResetCancelUrl(string token)
+        => new($"{ResolveLoginUiBaseUrl()}/cancel-password-reset?token={Uri.EscapeDataString(token)}");
 }
 
 /// <summary>

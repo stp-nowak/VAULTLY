@@ -48,7 +48,7 @@ flowchart LR
 | Web SPA | `web/src/web` | The app and its public landing page. Calls only same-origin `/api/*`. No sign-in screen, no tokens; sign-in starts only when the user clicks "Log in". |
 | Web API (BFF) | `web/src/api` | Confidential OIDC client `vaultly-web`. Owns the browser session, stores tokens in Redis, forwards API calls to the gateway with the access token. |
 | Auth service | `auth/src` | OAuth 2.0 / OIDC authorization server: `/authorize`, `/token`, `/revoke`, `/logout`, SSO session, JWT signing. |
-| Auth UI | `auth/web` | The auth service's own login pages (`/login`, `/error`, `/logged-out`) and admin console (`/admin`), hosted by their own web server, which proxies the auth API paths. |
+| Auth UI | `auth/web` | The auth service's own login pages (`/login`, `/register`, `/forgot-password`, `/reset-password`, `/cancel-password-reset`, `/error`, `/logged-out`) and admin console (`/admin`), hosted by their own web server, which proxies the auth API paths. |
 | Google | – | Identity provider used by the auth service. |
 | API gateway | `gateway/` | Single entry to the domain services: validates the auth service's access tokens, routes by path, replaces the access token with a short-lived internal token for the one service it calls. |
 | Domain services | one folder each | Business APIs; accept only internal tokens the gateway issued for them (`Vaultly.Core.Authentication`). |
@@ -69,6 +69,7 @@ flowchart LR
 | Internal token | JWT (RS256), never leaves the server side | Issued by the gateway per forwarded request: `iss` gateway, `aud` = the called service, only `sub`, `sid`, `role`; at most 5 min and never past the access token's expiry; validated with the gateway's `/.well-known/jwks.json` |
 | User role | Identity DB | `user` (default) or `admin`; admins use the admin console. At least one admin always remains |
 | Password | Identity DB | Only a salted PBKDF2 hash, plus the count of failed sign-ins and the end of a lockout |
+| `PasswordReset` | Identity DB | Emailed reset link: user, SHA-256 hash of the token, issued/expires (30 min), used or cancelled time. Only the newest pending link of a user works |
 | Sign-in settings | Identity DB | One row listing the sign-in methods admins switched off; every other method is on |
 
 ## 1. First sign-in
@@ -316,6 +317,56 @@ sequenceDiagram
   same email, the Identity service removes the password from that account and ends its sessions before linking the
   provider, because whoever registered it may not own the email.
 
+## 7. Password reset
+
+The login page links "Forgot your password?" to `/forgot-password`. The Identity service emails a single-use link; the
+user chooses a new password on the login UI and then signs in again (no automatic sign-in).
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as User
+    participant UI as Auth UI
+    participant A as Auth service
+    participant M as Mail server
+
+    U->>UI: /forgot-password?request=id, enters email
+    UI->>A: POST /api/password-reset/requests (X-CSRF: 1) email, request
+    Note over A: account exists and no link in the last minute:<br/>cancel the previous link, store PasswordReset<br/>(hash of a random token, 30 min), queue the email
+    A-->>UI: 202 (the same when no account exists)
+    UI-->>U: "If an account with that email exists, we've sent it a link"
+    A->>M: SMTP in the background: reset link + cancel link
+    M-->>U: email
+    U->>UI: /reset-password?token=t&request=id (token removed from the address bar)
+    UI->>A: POST /api/password-reset (X-CSRF: 1) token, password
+    Note over A: link pending: mark it used, set the password,<br/>verify the email, clear the lockout, end every session
+    A-->>UI: 204
+    UI-->>U: "Your password was changed" + Sign in (/login?request=id)
+    opt the user did not ask for it
+        U->>UI: /cancel-password-reset?token=t, presses "Cancel the link"
+        UI->>A: POST /api/password-reset/cancellation (X-CSRF: 1) token
+        A-->>UI: 204 (also for unknown or used links)
+    end
+```
+
+- **No account enumeration through the reset form:** every well-formed email gets 202 and the same message; unknown
+  emails send nothing. The mail is sent by a background service, so the response time does not depend on SMTP.
+  (Registration still answers `email_taken`, so the reset form adds no new way to learn which accounts exist, and no
+  further timing equalisation is done.)
+- **The link:** a 256-bit random token; only its SHA-256 hash is stored, in its own `PasswordResets` table. It works
+  once, for 30 minutes, and only the newest link of a user is valid. At most one mail per minute per account, plus the
+  per-address rate limit of the password endpoints.
+- **Accounts without a password** (registered through Google) get a link too; following it gives them a first password,
+  so they can sign in either way. Following the link proves the user owns the email, so it becomes verified (the
+  provider-takeover rule in section 6 then no longer removes this password).
+- **After a reset** every session of the account ends, so whoever knew the old password is signed out.
+- **The token stays out of logs and referrers:** it reaches the API only in a POST body, the reset and cancel pages
+  remove it from the address bar and send no referrer, and email bodies are never logged.
+- The cancel page cancels only when its button is pressed, because mail scanners open the links in emails.
+- The Identity service sends its own security emails (`IEmailQueue` → SMTP, `Smtp:*`). App notifications belong in a
+  separate notifications service fed by integration events; reset links never travel over the message bus, where the
+  outbox would store the raw token.
+
 ## Lifecycles
 
 ```mermaid
@@ -358,6 +409,9 @@ stateDiagram-v2
 | Signing in with a switched-off method | Checked when the provider login starts and again on its callback | `SignInMethodGuard` |
 | Password guessing | Per-account lockout after 5 failures (15 min); per-address rate limit on the password endpoints | `User.RecordFailedSignIn`, `PasswordEndpoints` |
 | Account enumeration through sign-in | One answer (`invalid_credentials`) and the same hashing work for every failure | `SignInWithPasswordHandler`, `IPasswordHasher.VerifyWithoutAccount` |
+| Taking over an account through password reset | Single-use 256-bit token, only its hash stored, 30 min, only the newest link valid; the owner can cancel it from the email; reset ends every session | `PasswordReset`, `ResetPasswordHandler` |
+| Account enumeration or mail flooding through password reset | Same 202 and message for every email; mail sent in the background; one mail per minute per account; per-address rate limit | `RequestPasswordResetHandler`, `PasswordReset.AllowsAnotherAt`, `PasswordEndpoints` |
+| Reset token leaking from the browser | Token sent to the API only in a POST body, removed from the address bar, no referrer; email bodies never logged | `hideSearchParam`, `index.html`, `nginx.conf.template`, `EmailMessage.ToString` |
 | Login CSRF on the password endpoints | `X-CSRF: 1` required; no CORS | `CsrfHeaderFilter` |
 | Pre-registering someone else's email | Unverified password accounts lose their password and sessions when a provider proves who owns the email | `User.SecureWithVerifiedEmail`, `HandleOAuthCallbackHandler` |
 | Login CSRF / forged callback | `state` bound to the encrypted `vaultly-login` cookie, compared in constant time | `AuthEndpoints.CallbackAsync` |
@@ -378,6 +432,7 @@ stateDiagram-v2
 | Google denied or failed, callback error | Auth UI `/error?code=access_denied`, `login_failed` or `request_expired` |
 | Unknown client or unregistered `redirect_uri` at `/authorize` | Auth UI `/error?code=invalid_request` |
 | `state` mismatch or failed code exchange in the BFF | Web `/login?error=invalid_state` or `login_failed` with "Try again" |
+| Password reset link used, expired, replaced or cancelled | Auth UI `/reset-password`: "This link is no longer valid. Ask for a new one from the sign-in page." |
 | Session ended (refresh rejected) | Web landing page; "Log in" is silent if the SSO session is still active |
 | `/app` opened without a session | Web landing page; "Log in" returns to the page the user asked for |
 
@@ -392,6 +447,8 @@ stateDiagram-v2
 | `Identity:AuthCodeTtlMinutes` | auth | 2 | |
 | `Identity:AuthorizationRequestTtlMinutes` | auth | 10 | |
 | `Identity:SsoSessionTtlHours` | auth | 12 | |
+| `Identity:PasswordResetTtlMinutes` | auth | 30 | How long an emailed reset link works |
+| `Smtp:Host`, `Smtp:Port`, `Smtp:UseStartTls`, `Smtp:Username`, `Smtp:Password`, `Smtp:FromAddress`, `Smtp:FromName` | auth | empty host (= no emails, logged); Development: `localhost:1025` without TLS | Mail server for reset emails; password only via environment. Docker: Mailpit (`http://localhost:8025`) |
 | `Identity:BootstrapAdmin:Email` | auth | empty | First admin, applied at startup only while no admin exists. Docker: `BOOTSTRAP_ADMIN_EMAIL` in `auth/.env` |
 | `Identity:BootstrapAdmin:Password` | auth | empty | Optional password for that admin when it has none (environment only). Docker: `BOOTSTRAP_ADMIN_PASSWORD` |
 | `Auth:IdentityBaseUrl`, `Auth:ClientId`, `Auth:ClientSecret` | web API | – | Secret only via environment (`Auth__ClientSecret`) |
@@ -432,5 +489,6 @@ its API share one origin for cookies.
 | Auth use cases (CQRS) | `auth/src/Vaultly.Identity.Application/Features/<Area>/<UseCase>/` |
 | Auth domain rules | `AuthorizationRequest`, `Session`, `AuthCode`, `CodeChallenge` in `auth/src/Vaultly.Identity.Domain` |
 | Login UI | `auth/web/src/pages/{login,register,sign-in-error,logged-out}`, `auth/web/src/features/{sign-in-with-provider,sign-in-with-password,register-with-password}` |
+| Password reset | `auth/src/Vaultly.Identity.Domain/PasswordResets/`, `Features/Passwords/{RequestPasswordReset,ResetPassword,CancelPasswordReset}`, `Infrastructure/Email/`; UI `auth/web/src/pages/{forgot-password,reset-password,cancel-password-reset}` |
 | Password sign-in and registration | `auth/src/Vaultly.Identity.Api/Api/PasswordEndpoints.cs`, `Features/Passwords/{SignInWithPassword,RegisterWithPassword}` |
 | Admin console | `auth/web/src/pages/{admin-console,admin-users,admin-sign-in-methods}`, `auth/web/src/features/{assign-user-role,toggle-sign-in-method}` |

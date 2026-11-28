@@ -101,6 +101,10 @@ describe('LoginPage', () => {
     expect(screen.getByText('or')).toBeInTheDocument();
     expect(screen.getByRole('form', { name: 'Sign in with email' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Create an account' })).toHaveAttribute('href', '/register?request=8f1c');
+    expect(screen.getByRole('link', { name: 'Forgot your password?' })).toHaveAttribute(
+      'href',
+      '/forgot-password?request=8f1c',
+    );
   });
 
   it('signs in with email and password and leaves for the app', async () => {

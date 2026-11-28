@@ -12,6 +12,7 @@ public enum ApiError
     SignInMethodDisabled,
     LastAdmin,
     LastSignInMethod,
+    ResetLinkInvalid,
 }
 
 /// <summary>Body of an API error response.</summary>
