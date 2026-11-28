@@ -37,7 +37,11 @@ function parseUser(value: unknown): UserSummary {
   const record = asRecord(value);
   const { role, signInMethods } = record;
 
-  if (!isUserRole(role) || !Array.isArray(signInMethods) || !signInMethods.every((method) => typeof method === 'string')) {
+  if (
+    !isUserRole(role) ||
+    !Array.isArray(signInMethods) ||
+    !signInMethods.every((method) => typeof method === 'string')
+  ) {
     throw new Error(invalidPage);
   }
 

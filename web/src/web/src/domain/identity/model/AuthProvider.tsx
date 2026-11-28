@@ -35,7 +35,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           : signedOutState,
       );
     } catch (error) {
-      changeState({ ...signedOutState, errorMessage: resolveErrorMessage(error, 'Unable to restore the current session.') });
+      changeState({
+        ...signedOutState,
+        errorMessage: resolveErrorMessage(error, 'Unable to restore the current session.'),
+      });
     }
   }, [changeState]);
 

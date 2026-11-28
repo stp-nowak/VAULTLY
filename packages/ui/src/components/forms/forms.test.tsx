@@ -76,7 +76,9 @@ describe('Select', () => {
 describe('SearchField', () => {
   it('searches for the trimmed term from the icon button inside the box, without a form', () => {
     const onSearch = vi.fn();
-    const { container } = render(<SearchField className="w-80" defaultValue="old" label="Search users" onSearch={onSearch} submitLabel="Search" />);
+    const { container } = render(
+      <SearchField className="w-80" defaultValue="old" label="Search users" onSearch={onSearch} submitLabel="Search" />,
+    );
 
     const box = screen.getByRole('searchbox', { name: 'Search users' });
     const button = screen.getByRole('button', { name: 'Search' });

@@ -34,6 +34,7 @@ export function signInFailureOf(error: unknown): SignInFailure {
     return 'rate_limited';
   }
 
-  const code = error.payload && typeof error.payload === 'object' ? (error.payload as Record<string, unknown>).error : undefined;
+  const code =
+    error.payload && typeof error.payload === 'object' ? (error.payload as Record<string, unknown>).error : undefined;
   return isKnownFailure(code) ? code : 'unknown';
 }

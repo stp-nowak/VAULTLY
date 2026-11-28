@@ -58,12 +58,12 @@ public static class InternalTokens
     public static IEndpointRouteBuilder MapInternalTokenKeys(this IEndpointRouteBuilder endpoints)
     {
         endpoints.MapGet("/.well-known/jwks.json", (InternalTokenSigningKey key) => Results.Json(new
-            {
-                keys = new[]
+        {
+            keys = new[]
                 {
                     new { kty = key.PublicJwk.Kty, use = key.PublicJwk.Use, alg = key.PublicJwk.Alg, kid = key.PublicJwk.Kid, n = key.PublicJwk.N, e = key.PublicJwk.E }
                 }
-            }))
+        }))
             .AllowAnonymous();
         return endpoints;
     }

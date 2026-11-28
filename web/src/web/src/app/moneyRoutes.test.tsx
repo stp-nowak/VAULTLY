@@ -16,7 +16,10 @@ let api: ReturnType<typeof startFakeMoneyApi>;
 beforeEach(() => {
   server.use(
     http.get('*/api/auth/user', () =>
-      HttpResponse.json({ sessionId: 'session-1', user: { email: 'alex@example.com', id: 'user-1', name: 'Alex Kowalski' } }),
+      HttpResponse.json({
+        sessionId: 'session-1',
+        user: { email: 'alex@example.com', id: 'user-1', name: 'Alex Kowalski' },
+      }),
     ),
     http.get('*/api/auth/sessions', () => HttpResponse.json({ sessions: [] })),
   );

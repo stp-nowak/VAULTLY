@@ -26,7 +26,12 @@ export function ChangeTransactionButton({ className, transaction }: ChangeTransa
       >
         {t('open')}
       </Button>
-      <Dialog closeLabel={t('common:actions.close')} onClose={() => setIsOpen(false)} open={isOpen} title={t('heading')}>
+      <Dialog
+        closeLabel={t('common:actions.close')}
+        onClose={() => setIsOpen(false)}
+        open={isOpen}
+        title={t('heading')}
+      >
         <ChangeTransactionForm onDone={() => setIsOpen(false)} transaction={transaction} />
       </Dialog>
     </>

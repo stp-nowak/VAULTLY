@@ -53,7 +53,13 @@ function escapeRegExp(text: string): string {
 /** Keys built at runtime, e.g. `` `notices.${kind}` ``, as patterns matching every key they can produce. */
 function dynamicKeyPatterns(line: string): RegExp[] {
   return [...line.matchAll(/`([\w./:-]*\$\{[^`]*)`/g)].map(
-    ([, template]) => new RegExp(`^${template.split(/\$\{[^}]*\}/).map(escapeRegExp).join('[\\w-]+')}$`),
+    ([, template]) =>
+      new RegExp(
+        `^${template
+          .split(/\$\{[^}]*\}/)
+          .map(escapeRegExp)
+          .join('[\\w-]+')}$`,
+      ),
   );
 }
 
@@ -73,7 +79,9 @@ export function findUsages(files: SourceFile[], { key, namespace }: TranslationK
   return files.flatMap((file) =>
     file.lines.flatMap((text, index) => {
       const isUsage = (isOwnFile(namespace, file) && mentions(text, key)) || mentions(text, `${namespace}:${key}`);
-      return isUsage ? [{ file: path.relative(srcDir, file.path).split(path.sep).join('/'), line: index + 1, text: text.trim() }] : [];
+      return isUsage
+        ? [{ file: path.relative(srcDir, file.path).split(path.sep).join('/'), line: index + 1, text: text.trim() }]
+        : [];
     }),
   );
 }

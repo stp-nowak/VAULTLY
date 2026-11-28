@@ -14,7 +14,8 @@ export interface DialogProps {
   title: React.ReactNode;
 }
 
-const focusable = 'a[href], button:not([disabled]), input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])';
+const focusable =
+  'a[href], button:not([disabled]), input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])';
 
 /**
  * Modal panel over a dimmed page, rendered into `document.body`. Focus moves into it and stays there until it closes

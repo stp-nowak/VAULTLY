@@ -29,7 +29,9 @@ export function SessionSummary() {
         <ul className="grid gap-3.5">
           {sessionsQuery.data.map((session) => (
             <li className="rounded-[1.25rem] border border-line bg-surface p-4" key={session.id}>
-              <p className="mb-3 font-bold">{session.isCurrent ? t('sessions.thisBrowser') : t('sessions.otherDevice')}</p>
+              <p className="mb-3 font-bold">
+                {session.isCurrent ? t('sessions.thisBrowser') : t('sessions.otherDevice')}
+              </p>
               <dl className="grid grid-cols-[repeat(auto-fit,minmax(12rem,1fr))] gap-3">
                 <InfoTile label={t('sessions.lastUsed')} value={new Date(session.lastUsedAt).toLocaleString(locale)} />
                 <InfoTile label={t('sessions.signedIn')} value={new Date(session.createdAt).toLocaleString(locale)} />

@@ -75,7 +75,10 @@ export function OpenAccountForm({ onOpened }: OpenAccountFormProps) {
             aria-labelledby={currencyId}
             disabled={mutation.isPending}
             onValueChange={(currency) => setDraft({ ...draft, currency })}
-            options={accountCurrencies.map((code) => ({ label: `${code} · ${currencyNames.of(code) ?? code}`, value: code }))}
+            options={accountCurrencies.map((code) => ({
+              label: `${code} · ${currencyNames.of(code) ?? code}`,
+              value: code,
+            }))}
             value={draft.currency}
           />
         </div>

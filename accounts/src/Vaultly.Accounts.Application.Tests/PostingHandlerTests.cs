@@ -1,3 +1,5 @@
+using MediatR;
+
 using Moq;
 
 using NUnit.Framework;
@@ -14,8 +16,6 @@ using Vaultly.Accounts.Infrastructure.Postings;
 using Vaultly.Accounts.PublicTypes.Commands;
 using Vaultly.Core;
 using Vaultly.Core.Amounts;
-
-using MediatR;
 
 namespace Vaultly.Accounts.Application.Tests;
 

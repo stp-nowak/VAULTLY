@@ -39,7 +39,9 @@ export function NetWorthSummary({ limit }: NetWorthSummaryProps) {
         <dl className="grid gap-3 sm:grid-cols-3" key={worth.currency}>
           <InfoTile
             label={t('netWorth', { currency: worth.currency })}
-            value={<strong className="font-display text-2xl">{formatMoney(worth.netWorth, worth.currency, locale)}</strong>}
+            value={
+              <strong className="font-display text-2xl">{formatMoney(worth.netWorth, worth.currency, locale)}</strong>
+            }
           />
           <InfoTile label={t('assets')} value={formatMoney(worth.assets, worth.currency, locale)} />
           <InfoTile label={t('liabilities')} value={formatMoney(worth.liabilities, worth.currency, locale)} />

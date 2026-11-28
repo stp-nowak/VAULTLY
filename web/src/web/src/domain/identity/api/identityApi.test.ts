@@ -13,13 +13,19 @@ describe('identity api', () => {
 
   it('loads the current user with the session cookie and CSRF header', async () => {
     const fetchMock = vi.fn().mockResolvedValue(
-      jsonResponse({ sessionId: 'session-1', user: { email: 'hello@vaultly.test', id: 'user-1', name: 'Vaultly User' } }),
+      jsonResponse({
+        sessionId: 'session-1',
+        user: { email: 'hello@vaultly.test', id: 'user-1', name: 'Vaultly User' },
+      }),
     );
     vi.stubGlobal('fetch', fetchMock);
 
     const current = await getCurrentUser();
 
-    expect(current).toEqual({ sessionId: 'session-1', user: { email: 'hello@vaultly.test', id: 'user-1', name: 'Vaultly User' } });
+    expect(current).toEqual({
+      sessionId: 'session-1',
+      user: { email: 'hello@vaultly.test', id: 'user-1', name: 'Vaultly User' },
+    });
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(url).toBe('/api/auth/user');
     expect(init.credentials).toBe('same-origin');
@@ -47,7 +53,13 @@ describe('identity api', () => {
       vi.fn().mockResolvedValue(
         jsonResponse({
           sessions: [
-            { createdAt: '2026-11-21T10:00:00Z', id: 's-1', isCurrent: true, isRevoked: false, lastUsedAt: '2026-11-21T11:00:00Z' },
+            {
+              createdAt: '2026-11-21T10:00:00Z',
+              id: 's-1',
+              isCurrent: true,
+              isRevoked: false,
+              lastUsedAt: '2026-11-21T11:00:00Z',
+            },
           ],
         }),
       ),
@@ -60,7 +72,9 @@ describe('identity api', () => {
   });
 
   it('returns the Identity service logout URL after ending the session', async () => {
-    const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ logoutUrl: 'https://identity.example.com/logout?client_id=vaultly-web' }));
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(jsonResponse({ logoutUrl: 'https://identity.example.com/logout?client_id=vaultly-web' }));
     vi.stubGlobal('fetch', fetchMock);
 
     await expect(logout()).resolves.toBe('https://identity.example.com/logout?client_id=vaultly-web');

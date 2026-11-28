@@ -99,5 +99,3 @@ public sealed class EndpointErrorHandler(Serilog.ILogger logger)
             reason);
     }
 }
-
-

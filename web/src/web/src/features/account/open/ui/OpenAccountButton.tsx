@@ -18,7 +18,12 @@ export function OpenAccountButton({ className }: OpenAccountButtonProps) {
       <Button className={className} onClick={() => setIsOpen(true)} variant="secondary">
         {t('heading')}
       </Button>
-      <Dialog closeLabel={t('common:actions.close')} onClose={() => setIsOpen(false)} open={isOpen} title={t('heading')}>
+      <Dialog
+        closeLabel={t('common:actions.close')}
+        onClose={() => setIsOpen(false)}
+        open={isOpen}
+        title={t('heading')}
+      >
         <OpenAccountForm onOpened={() => setIsOpen(false)} />
       </Dialog>
     </>

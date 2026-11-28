@@ -14,7 +14,8 @@ interface TransactionFieldsProps {
 export function TransactionFields({ disabled, draft, onChange }: TransactionFieldsProps) {
   const { t } = useTranslation('domain/transaction');
   const directionId = useId();
-  const set = <K extends keyof TransactionDraft>(key: K, value: TransactionDraft[K]) => onChange({ ...draft, [key]: value });
+  const set = <K extends keyof TransactionDraft>(key: K, value: TransactionDraft[K]) =>
+    onChange({ ...draft, [key]: value });
   const directions: { label: string; value: TransactionDirection }[] = [
     { label: t('fields.expense'), value: 'expense' },
     { label: t('fields.income'), value: 'income' },

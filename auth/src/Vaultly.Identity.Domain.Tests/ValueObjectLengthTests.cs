@@ -51,4 +51,3 @@ public sealed class ValueObjectLengthTests
         Assert.That(valueObject.Value, Is.EqualTo(uri));
     }
 }
-

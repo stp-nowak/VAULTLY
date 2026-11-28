@@ -23,7 +23,12 @@ export function RecordTransactionButton({ accountId, accounts, className }: Reco
       <Button className={className} onClick={() => setIsOpen(true)}>
         {t('open')}
       </Button>
-      <Dialog closeLabel={t('common:actions.close')} onClose={() => setIsOpen(false)} open={isOpen} title={t('heading')}>
+      <Dialog
+        closeLabel={t('common:actions.close')}
+        onClose={() => setIsOpen(false)}
+        open={isOpen}
+        title={t('heading')}
+      >
         <RecordTransactionForm accountId={accountId} accounts={accounts} onRecorded={() => setIsOpen(false)} />
       </Dialog>
     </>

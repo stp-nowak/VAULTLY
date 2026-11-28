@@ -38,7 +38,9 @@ export function UsersTable({ users }: UsersTableProps) {
                 {user.signInMethods.map((method) => (
                   <Badge key={method}>{method}</Badge>
                 ))}
-                {user.signInMethods.length === 0 && <span className="text-sm text-muted">{t('table.notSignedIn')}</span>}
+                {user.signInMethods.length === 0 && (
+                  <span className="text-sm text-muted">{t('table.notSignedIn')}</span>
+                )}
               </div>
             </td>
             <td className="text-sm whitespace-nowrap text-muted">{joinedFormat.format(new Date(user.createdAt))}</td>

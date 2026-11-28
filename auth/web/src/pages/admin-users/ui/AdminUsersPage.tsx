@@ -18,7 +18,8 @@ const noticeTones: Record<UsersNotice, StatusTone> = {
   noMatches: 'info',
 };
 
-const pageLink = 'rounded-full border border-line-strong px-4 py-2 text-sm aria-disabled:pointer-events-none aria-disabled:opacity-40';
+const pageLink =
+  'rounded-full border border-line-strong px-4 py-2 text-sm aria-disabled:pointer-events-none aria-disabled:opacity-40';
 
 /** Admin console: everyone who has an account, with their role, sign-in methods and join date. */
 export function AdminUsersPage() {
@@ -47,9 +48,20 @@ export function AdminUsersPage() {
         <section aria-label={t('listLabel')} className="grid gap-5">
           <UsersTable users={view.page.items} />
           <nav aria-label={t('pagesLabel')} className="flex items-center justify-between gap-4 text-sm text-muted">
-            <span>{t('summary', { count: view.page.total, page: String(view.page.page), pageCount: String(view.pageCount) })}</span>
+            <span>
+              {t('summary', {
+                count: view.page.total,
+                page: String(view.page.page),
+                pageCount: String(view.pageCount),
+              })}
+            </span>
             <span className="flex gap-2">
-              <Link aria-disabled={view.page.page <= 1} className={pageLink} search={{ page: view.page.page - 1, search }} to="/admin/users">
+              <Link
+                aria-disabled={view.page.page <= 1}
+                className={pageLink}
+                search={{ page: view.page.page - 1, search }}
+                to="/admin/users"
+              >
                 {t('common:actions.previous')}
               </Link>
               <Link

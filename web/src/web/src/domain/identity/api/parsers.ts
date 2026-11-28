@@ -80,7 +80,8 @@ export function parseCurrentUser(value: unknown): CurrentUser {
 }
 
 export function parseLogoutResponse(value: unknown): string {
-  const logoutUrl = value && typeof value === 'object' ? getString(value as Record<string, unknown>, 'logoutUrl') : null;
+  const logoutUrl =
+    value && typeof value === 'object' ? getString(value as Record<string, unknown>, 'logoutUrl') : null;
   if (!logoutUrl || !/^https?:\/\//.test(logoutUrl)) {
     throw new Error('Logout response was invalid.');
   }

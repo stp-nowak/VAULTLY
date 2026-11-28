@@ -3,15 +3,16 @@ import { useQuery } from '@tanstack/react-query';
 import { StatusNotice, type StatusTone } from '@vaultly/ui';
 import { useTranslation } from 'react-i18next';
 
-import { authorizationRequestQueryOptions, resolveSignInState, type SignInNotice } from '@/domain/authorization-request';
+import {
+  authorizationRequestQueryOptions,
+  resolveSignInState,
+  type SignInNotice,
+} from '@/domain/authorization-request';
 
 import { SignInOptions } from './SignInOptions';
 
 type NoticeKey =
-  | 'common:states.loading'
-  | 'domain/authorization-request:invalidLink'
-  | 'notices.loadFailed'
-  | 'notices.unavailable';
+  'common:states.loading' | 'domain/authorization-request:invalidLink' | 'notices.loadFailed' | 'notices.unavailable';
 
 const notices: Record<SignInNotice, { key: NoticeKey; tone: StatusTone }> = {
   invalid: { key: 'domain/authorization-request:invalidLink', tone: 'error' },

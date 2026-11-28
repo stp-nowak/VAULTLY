@@ -48,7 +48,9 @@ export function RegistrationForm({ requestId }: RegistrationFormProps) {
       />
       <p className="-mt-2 text-sm text-muted">{t('passwordHint', { min: String(minPasswordLength) })}</p>
       {mutation.isError && (
-        <StatusNotice tone="error">{t(registrationErrorKey(mutation.error), { min: String(minPasswordLength) })}</StatusNotice>
+        <StatusNotice tone="error">
+          {t(registrationErrorKey(mutation.error), { min: String(minPasswordLength) })}
+        </StatusNotice>
       )}
       <Button disabled={isBusy} type="submit">
         {isBusy ? t('creating') : t('submit')}

@@ -4,16 +4,17 @@ import { getRouteApi, Link } from '@tanstack/react-router';
 import { Card, CenteredScreen, Eyebrow, StatusNotice, type StatusTone } from '@vaultly/ui';
 import { Trans, useTranslation } from 'react-i18next';
 
-import { authorizationRequestQueryOptions, resolveSignInState, type SignInNotice } from '@/domain/authorization-request';
+import {
+  authorizationRequestQueryOptions,
+  resolveSignInState,
+  type SignInNotice,
+} from '@/domain/authorization-request';
 import { RegistrationForm } from '@/features/register-with-password';
 
 const registerRoute = getRouteApi('/register');
 
 type NoticeKey =
-  | 'common:states.loading'
-  | 'domain/authorization-request:invalidLink'
-  | 'notices.loadFailed'
-  | 'notices.unavailable';
+  'common:states.loading' | 'domain/authorization-request:invalidLink' | 'notices.loadFailed' | 'notices.unavailable';
 
 const notices: Record<SignInNotice, { key: NoticeKey; tone: StatusTone }> = {
   invalid: { key: 'domain/authorization-request:invalidLink', tone: 'error' },

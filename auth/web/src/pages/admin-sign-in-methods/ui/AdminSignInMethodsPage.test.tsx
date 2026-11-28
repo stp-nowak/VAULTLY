@@ -7,7 +7,11 @@ import { renderRoute, server } from '@/shared/test';
 import { AdminSignInMethodsPage } from './AdminSignInMethodsPage';
 
 function renderPage() {
-  return renderRoute({ component: AdminSignInMethodsPage, initialEntry: '/admin/sign-in-methods', path: '/admin/sign-in-methods' });
+  return renderRoute({
+    component: AdminSignInMethodsPage,
+    initialEntry: '/admin/sign-in-methods',
+    path: '/admin/sign-in-methods',
+  });
 }
 
 describe('AdminSignInMethodsPage', () => {
@@ -44,6 +48,8 @@ describe('AdminSignInMethodsPage', () => {
 
     await renderPage();
 
-    expect(await screen.findByRole('alert')).toHaveTextContent("We couldn't load the sign-in methods. Please try again.");
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      "We couldn't load the sign-in methods. Please try again.",
+    );
   });
 });

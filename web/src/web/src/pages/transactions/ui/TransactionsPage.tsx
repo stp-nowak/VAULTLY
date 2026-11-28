@@ -22,7 +22,8 @@ export function TransactionsPage({ filters, onFiltersChange }: TransactionsPageP
   const allAccountsQuery = useQuery(accountsQueryOptions(true));
   const accounts = allAccountsQuery.data ?? [];
   const openAccounts = accounts.filter((account) => account.closedAt === null);
-  const change = (key: keyof TransactionFilters, value: string) => onFiltersChange({ ...filters, [key]: value || undefined });
+  const change = (key: keyof TransactionFilters, value: string) =>
+    onFiltersChange({ ...filters, [key]: value || undefined });
 
   return (
     <div className="grid gap-6">

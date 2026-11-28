@@ -120,7 +120,9 @@ describe('LoginPage', () => {
     await userEvent.type(screen.getByLabelText('Password'), 'correct horse battery staple');
     await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
 
-    await vi.waitFor(() => expect(navigateToUrl).toHaveBeenCalledWith('https://app.test/api/auth/callback?code=c&state=s'));
+    await vi.waitFor(() =>
+      expect(navigateToUrl).toHaveBeenCalledWith('https://app.test/api/auth/callback?code=c&state=s'),
+    );
     expect(sent).toEqual({ email: 'ada@example.com', password: 'correct horse battery staple' });
     expect(csrf).toBe('1');
     expect(screen.queryByRole('button', { name: 'Continue with Google' })).not.toBeInTheDocument();

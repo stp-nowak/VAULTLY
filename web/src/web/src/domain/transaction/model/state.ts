@@ -13,7 +13,8 @@ export function stateOf(transaction: Transaction): TransactionState {
   const states: Record<Transaction['status'], () => TransactionState> = {
     deleted: () => ({ kind: 'deleted' }),
     pending: () => ({ kind: 'pending', step: transaction.pendingStep ?? 'record' }),
-    posted: () => (transaction.declineReason ? { kind: 'undone', reason: transaction.declineReason } : { kind: 'posted' }),
+    posted: () =>
+      transaction.declineReason ? { kind: 'undone', reason: transaction.declineReason } : { kind: 'posted' },
     rejected: () => ({ kind: 'rejected', reason: transaction.declineReason }),
   };
 

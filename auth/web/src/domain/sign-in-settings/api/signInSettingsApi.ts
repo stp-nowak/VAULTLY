@@ -14,7 +14,12 @@ function parseMethod(value: unknown): SignInMethod {
   const record = value && typeof value === 'object' ? (value as Record<string, unknown>) : {};
   const { id, isConfigured, isEnabled, name } = record;
 
-  if (typeof id !== 'string' || typeof name !== 'string' || typeof isConfigured !== 'boolean' || typeof isEnabled !== 'boolean') {
+  if (
+    typeof id !== 'string' ||
+    typeof name !== 'string' ||
+    typeof isConfigured !== 'boolean' ||
+    typeof isEnabled !== 'boolean'
+  ) {
     throw new Error(invalidResponse);
   }
 

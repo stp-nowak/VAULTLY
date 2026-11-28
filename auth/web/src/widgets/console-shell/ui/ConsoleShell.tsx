@@ -60,7 +60,9 @@ export function ConsoleShell({ admin, children }: ConsoleShellProps) {
         <span className="font-display text-lg font-semibold tracking-display">{t('title')}</span>
       </header>
 
-      {isMenuOpen && <div aria-hidden className="fixed inset-0 z-20 bg-canvas/70 backdrop-blur-sm lg:hidden" onClick={closeMenu} />}
+      {isMenuOpen && (
+        <div aria-hidden className="fixed inset-0 z-20 bg-canvas/70 backdrop-blur-sm lg:hidden" onClick={closeMenu} />
+      )}
 
       {/* Closed on narrow screens it is `invisible`, which also takes it out of the tab order and the accessibility tree. */}
       <aside
@@ -77,10 +79,18 @@ export function ConsoleShell({ admin, children }: ConsoleShellProps) {
             <BrandMark />
             <p className="grid leading-tight">
               <Eyebrow>{t('common:brand.name')}</Eyebrow>
-              <span className="font-display text-xl font-semibold tracking-display whitespace-nowrap">{t('title')}</span>
+              <span className="font-display text-xl font-semibold tracking-display whitespace-nowrap">
+                {t('title')}
+              </span>
             </p>
           </div>
-          <button aria-label={t('closeMenu')} className={cn(iconButton, 'lg:hidden')} onClick={closeMenu} ref={closeButton} type="button">
+          <button
+            aria-label={t('closeMenu')}
+            className={cn(iconButton, 'lg:hidden')}
+            onClick={closeMenu}
+            ref={closeButton}
+            type="button"
+          >
             <CloseIcon />
           </button>
         </div>
