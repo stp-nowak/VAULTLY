@@ -36,7 +36,7 @@ builder.Services.AddSingleton(new EndpointErrorHandler(Log.ForContext<EndpointEr
 builder.Services.AddOpenApi();
 
 builder.Services.Configure<IdentityOptions>(builder.Configuration.GetSection("Identity"));
-builder.Services.Configure<GoogleOAuthOptions>(builder.Configuration.GetSection("Google"));
+builder.Services.Configure<GoogleOAuthOptions>(builder.Configuration.GetSection("Providers:Google"));
 
 var identityOptions = builder.Configuration.GetSection("Identity").Get<IdentityOptions>()
                       ?? throw new InvalidOperationException("Identity configuration is missing.");

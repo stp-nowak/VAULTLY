@@ -290,7 +290,7 @@ console is the usual `GET /logout`.
 
 Admins switch sign-in methods on and off at runtime on the console's `/admin/sign-in-methods`
 (`GET /api/admin/sign-in-settings`, `PUT /api/admin/sign-in-settings/methods/{method}`). A method can be used only when
-the deployment is configured for it (Google: `Google:Enabled` and a client id) **and** admins have not switched it off.
+the deployment is configured for it (Google: `Providers:Google:Enabled` and a client id) **and** admins have not switched it off.
 A switched-off provider disappears from the login page, and `/{provider}/authorize` and `/{provider}/callback` refuse
 it, so a sign-in started before the switch cannot finish. Existing sessions are not ended. The last configured,
 enabled method cannot be switched off (`409 last_sign_in_method`), so nobody can be locked out.
