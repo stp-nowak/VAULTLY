@@ -26,7 +26,7 @@ public sealed class SessionReadServiceTests
         dbContext.Sessions.AddRange(older, newer, foreign);
         await dbContext.SaveChangesAsync();
 
-        var sut = new SessionReadService(dbContext);
+        var sut = new SessionReadService(dbContext, new FixedTime(Now));
 
         var result = await sut.GetForUserAsync(userId.Value, older.Id.Value, CancellationToken.None);
 
@@ -42,6 +42,28 @@ public sealed class SessionReadServiceTests
     }
 
     [Test]
+    public async Task GetForUserAsync_WhenSessionsEnded_ReturnsOnlySessionsThatCanStillBeUsed()
+    {
+        await using var dbContext = CreateDbContext();
+        var userId = UserId.New();
+        var active = Session.Create(userId, new AuthMethod("google"), null, null, NewSsoTokenHash(), Now.AddHours(-1), Now.AddHours(11));
+        var signedOut = Session.Create(userId, new AuthMethod("google"), null, null, NewSsoTokenHash(), Now.AddHours(-1), Now.AddHours(11));
+        signedOut.RevokeWithTokens(Now.AddMinutes(-5));
+        var expired = Session.Create(userId, new AuthMethod("google"), null, null, NewSsoTokenHash(), Now.AddDays(-2), Now.AddDays(-1));
+        expired.IssueRefreshToken(NewSsoTokenHash(), Now.AddDays(-2), Now.AddHours(-1));
+        var refreshable = Session.Create(userId, new AuthMethod("google"), null, null, NewSsoTokenHash(), Now.AddDays(-2), Now.AddDays(-1));
+        refreshable.IssueRefreshToken(NewSsoTokenHash(), Now.AddDays(-2), Now.AddDays(5));
+        dbContext.Sessions.AddRange(active, signedOut, expired, refreshable);
+        await dbContext.SaveChangesAsync();
+
+        var sut = new SessionReadService(dbContext, new FixedTime(Now));
+
+        var result = await sut.GetForUserAsync(userId.Value, active.Id.Value, CancellationToken.None);
+
+        Assert.That(result.Select(x => x.Id), Is.EquivalentTo(new[] { active.Id.Value, refreshable.Id.Value }));
+    }
+
+    [Test]
     public async Task GetForUserAsync_WhenCalled_DoesNotTrackReturnedSessions()
     {
         await using var dbContext = CreateDbContext();
@@ -50,7 +72,7 @@ public sealed class SessionReadServiceTests
         await dbContext.SaveChangesAsync();
         dbContext.ChangeTracker.Clear();
 
-        var sut = new SessionReadService(dbContext);
+        var sut = new SessionReadService(dbContext, new FixedTime(Now));
 
         await sut.GetForUserAsync(userId.Value, Guid.NewGuid(), CancellationToken.None);
 

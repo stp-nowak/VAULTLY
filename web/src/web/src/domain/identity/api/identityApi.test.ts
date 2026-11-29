@@ -57,7 +57,6 @@ describe('identity api', () => {
               createdAt: '2026-11-21T10:00:00Z',
               id: 's-1',
               isCurrent: true,
-              isRevoked: false,
               lastUsedAt: '2026-11-21T11:00:00Z',
             },
           ],

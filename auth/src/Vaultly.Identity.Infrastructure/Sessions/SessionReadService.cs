@@ -10,12 +10,13 @@ namespace Vaultly.Identity.Infrastructure.Sessions;
 /// EF Core implementation of the session read side. Uses <c>AsNoTracking</c> because results are
 /// projected to DTOs and must never be written back through the change tracker.
 /// </summary>
-public sealed class SessionReadService(IdentityDbContext dbContext) : ISessionReadService
+public sealed class SessionReadService(IdentityDbContext dbContext, TimeProvider clock) : ISessionReadService
 {
     private readonly IdentityDbContext _dbContext = dbContext;
+    private readonly TimeProvider _clock = clock;
 
     /// <summary>
-    /// Gets all sessions of a user ordered by last use, flagging the caller's current session.
+    /// Gets the user's sessions that can still be used, ordered by last use, flagging the caller's current session.
     /// </summary>
     public async Task<IReadOnlyList<SessionDto>> GetForUserAsync(
         Guid userId,
@@ -23,11 +24,13 @@ public sealed class SessionReadService(IdentityDbContext dbContext) : ISessionRe
         CancellationToken cancellationToken)
     {
         var ownerId = UserId.From(userId);
+        var now = _clock.GetUtcNow();
 
         // Value objects are unwrapped in the final projection; EF evaluates it after materialising the converted columns.
         return await _dbContext.Sessions
             .AsNoTracking()
-            .Where(x => x.UserId == ownerId)
+            .Where(x => x.UserId == ownerId && !x.IsRevoked)
+            .Where(x => x.SsoExpiresAt > now || x.RefreshTokens.Any(token => token.RevokedAt == null && token.ExpiresAt > now))
             .OrderByDescending(x => x.LastUsedAt)
             .Select(x => new SessionDto(
                 x.Id.Value,
@@ -35,7 +38,6 @@ public sealed class SessionReadService(IdentityDbContext dbContext) : ISessionRe
                 x.LastUsedAt,
                 x.UserAgent == null ? null : x.UserAgent.Value,
                 x.IpAddress == null ? null : x.IpAddress.Value,
-                x.IsRevoked,
                 x.Id.Value == currentSessionId))
             .ToListAsync(cancellationToken);
     }

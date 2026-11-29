@@ -7,7 +7,8 @@ namespace Vaultly.Identity.Application.Features.Sessions.GetSessions;
 public interface ISessionReadService
 {
     /// <summary>
-    /// Gets all sessions of a user ordered by last use (most recent first).
+    /// Gets the user's sessions that can still be used (not revoked; SSO period or a refresh token still valid),
+    /// ordered by last use (most recent first).
     /// </summary>
     /// <param name="userId">Owner of the sessions.</param>
     /// <param name="currentSessionId">Session of the caller, flagged with <see cref="SessionDto.IsCurrent"/>.</param>

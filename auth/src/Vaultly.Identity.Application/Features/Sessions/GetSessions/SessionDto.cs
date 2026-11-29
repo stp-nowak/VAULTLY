@@ -6,5 +6,4 @@ public sealed record SessionDto(
     DateTimeOffset LastUsedAt,
     string? UserAgent,
     string? IpAddress,
-    bool IsRevoked,
     bool IsCurrent);
