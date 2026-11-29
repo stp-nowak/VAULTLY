@@ -8,7 +8,9 @@ using Moq;
 
 using NUnit.Framework;
 
+using Vaultly.Identity.ApiContracts;
 using Vaultly.Web.Api.Features.Auth;
+using Vaultly.Web.Api.Features.Auth.IdentityService;
 
 namespace Vaultly.Web.Api.Tests.Features.Auth;
 
@@ -161,6 +163,78 @@ public sealed class AuthEndpointsTests
         var response = await SendAsync(HttpMethod.Get, "/api/auth/user", sessionCookie, csrf: false);
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+    }
+
+    [Test]
+    public async Task TwoFactorSetup_PassesTheIdentityAnswerThroughWithSnakeCaseKinds()
+    {
+        SetupCodeExchange();
+        _factory.Identity
+            .Setup(x => x.StartTwoFactorSetupAsync("access-1", "authenticator", false, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new TwoFactorSettingsResult<TwoFactorSetupResponse>(
+                new TwoFactorSetupResponse(new TwoFactorPromptResponse(TwoFactorPromptKind.ScanQrCode, null, "otpauth://totp/x", "KEY"), null), null));
+        var (_, sessionCookie) = await LoginAndCallbackAsync("/app");
+
+        var response = await SendAsync(HttpMethod.Post, "/api/auth/two-factor/methods/authenticator/setup", sessionCookie);
+        var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            Assert.That(json.GetProperty("prompt").GetProperty("kind").GetString(), Is.EqualTo("scan_qr_code"));
+            Assert.That(json.GetProperty("prompt").GetProperty("key").GetString(), Is.EqualTo("KEY"));
+        });
+    }
+
+    [Test]
+    public async Task TwoFactorDisable_WhenRefused_Returns400WithTheErrorCode()
+    {
+        SetupCodeExchange();
+        _factory.Identity
+            .Setup(x => x.DisableTwoFactorMethodAsync("access-1", "email", new AccountChangeRequest("000000", false), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(TwoFactorSettingsError.InvalidCode);
+        var (_, sessionCookie) = await LoginAndCallbackAsync("/app");
+
+        var request = new HttpRequestMessage(HttpMethod.Post, "/api/auth/two-factor/methods/email/disable")
+        {
+            Content = JsonContent.Create(new { code = "000000", isRecoveryCode = false }),
+        };
+        request.Headers.Add("Cookie", sessionCookie);
+        request.Headers.Add("X-CSRF", "1");
+        var response = await _client.SendAsync(request);
+
+        Assert.Multiple(async () =>
+        {
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+            Assert.That(await response.Content.ReadAsStringAsync(), Is.EqualTo("""{"error":"invalid_code"}"""));
+        });
+    }
+
+    [Test]
+    public async Task TwoFactorStatus_WhenIdentityRejectsTheToken_ForgetsTheSession()
+    {
+        SetupCodeExchange();
+        _factory.Identity
+            .Setup(x => x.GetTwoFactorStatusAsync("access-1", It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new IdentityServiceException(401, "rejected"));
+        var (_, sessionCookie) = await LoginAndCallbackAsync("/app");
+
+        var first = await SendAsync(HttpMethod.Get, "/api/auth/two-factor", sessionCookie);
+        var user = await SendAsync(HttpMethod.Get, "/api/auth/user", sessionCookie);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(first.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
+            Assert.That(user.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
+        });
+    }
+
+    [Test]
+    public async Task TwoFactorStatus_WithoutSession_Returns401WithoutCallingIdentity()
+    {
+        var response = await SendAsync(HttpMethod.Get, "/api/auth/two-factor", cookieHeader: null);
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
     }
 
     [Test]

@@ -4,6 +4,7 @@ using OtpNet;
 
 using Vaultly.Identity.Application.Security;
 using Vaultly.Identity.Application.TwoFactor;
+using Vaultly.Identity.Domain.TwoFactorSetups.Exceptions;
 using Vaultly.Identity.Domain.Users;
 using Vaultly.Identity.Domain.Users.TwoFactor;
 
@@ -17,6 +18,12 @@ public sealed class AuthenticatorProvider(ISecretProtector secretProtector) : IT
 {
     public const int CodeLength = 6;
 
+    /// <summary>The name apps show next to the code.</summary>
+    public const string Issuer = "Vaultly";
+
+    /// <summary>160 bits, the key length RFC 4226 recommends for SHA-1.</summary>
+    private const int KeyBytes = 20;
+
     private static readonly VerificationWindow ClockDrift = new(previous: 1, future: 1);
 
     private readonly ISecretProtector _secretProtector = secretProtector;
@@ -24,6 +31,21 @@ public sealed class AuthenticatorProvider(ISecretProtector secretProtector) : IT
     public TwoFactorMethod Method => TwoFactorMethod.Authenticator;
 
     public bool IssuesRecoveryCodes => true;
+
+    public Task<TwoFactorStep> StartSetupAsync(User user, CancellationToken cancellationToken)
+    {
+        var state = Write(new AuthenticatorState(Base32Encoding.ToString(KeyGeneration.GenerateRandomKey(KeyBytes)), LastTimeStep: 0));
+        return Task.FromResult(new TwoFactorStep(state, DescribeSetup(user, state), ResendInterval: null));
+    }
+
+    public TwoFactorPrompt DescribeSetup(User user, ProtectedState? setupState)
+    {
+        var key = Read(setupState)?.Secret ?? throw new TwoFactorSetupExpiredException();
+        return TwoFactorPrompt.ScanQrCode(KeyUri(user.Email.Value, key), key);
+    }
+
+    public TwoFactorCheck CheckSetup(ProtectedState? setupState, string code, DateTimeOffset now)
+        => Check(setupState, stepState: null, code, now);
 
     public Task<TwoFactorStep> StartChallengeAsync(User user, TwoFactorCredential credential, CancellationToken cancellationToken)
         => Task.FromResult(new TwoFactorStep(State: null, Describe(user), ResendInterval: null));
@@ -45,6 +67,13 @@ public sealed class AuthenticatorProvider(ISecretProtector secretProtector) : IT
         }
 
         return TwoFactorCheck.Passed(Write(state with { LastTimeStep = timeStep }));
+    }
+
+    /// <summary>The Key URI Format apps read from QR codes (Google Authenticator's de facto standard).</summary>
+    internal static string KeyUri(string account, string key)
+    {
+        var label = Uri.EscapeDataString($"{Issuer}:{account}");
+        return $"otpauth://totp/{label}?secret={key}&issuer={Uri.EscapeDataString(Issuer)}&algorithm=SHA1&digits={CodeLength}&period=30";
     }
 
     private AuthenticatorState? Read(ProtectedState? state)

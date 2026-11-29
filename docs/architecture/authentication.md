@@ -33,7 +33,7 @@ flowchart LR
 
     SPA -- "same-origin /api/* + X-CSRF<br/>cookie: vaultly-session" --> BFF
     BFF --> Redis
-    BFF -- "/token, /revoke (client secret)<br/>/sessions (bearer)" --> AUTH
+    BFF -- "/token, /revoke (client secret)<br/>/sessions, /account/two-factor (bearer)" --> AUTH
     BFF -- "Bearer access token" --> GW
     GW -- "Bearer internal token<br/>(aud = that service)" --> SVC
     AUI -- "/api/authorization-requests" --> AUTH
@@ -77,6 +77,8 @@ flowchart LR
 | Two-factor methods | Identity DB | `UserTwoFactorCredentials`: method, enabled at, provider state encrypted with Data Protection; `Users.DefaultTwoFactorMethod` |
 | Recovery codes | Identity DB | `UserRecoveryCodes`: SHA-256 hash, used at |
 | `TwoFactorChallenge` | Identity DB | Second step of one sign-in: user, authorization request, first method, hash of the `vaultly_2fa` token, steps per method (encrypted state, resend time), wrong codes; 10 min |
+| `TwoFactorSetup` | Identity DB | A method being turned on: user, method, encrypted provider state (new key or emailed code), resend time, wrong codes; one per user and method, 10 min |
+| `TwoFactorConfirmation` | Identity DB | Code step confirming a settings change: user, session, steps per method, wrong codes, used at; 10 min |
 | Data Protection keys | Identity DB | `DataProtectionKeys`: the key ring encrypting two-factor state |
 | Sign-in settings | Identity DB | One row listing the sign-in methods admins switched off; every other method is on |
 
@@ -389,8 +391,7 @@ sequenceDiagram
 
 ## 8. Two-step verification
 
-Users can turn on a second sign-in step (the settings screens come with the web app's Settings page). Today the
-methods are an **authenticator app** (TOTP) and an **email code**; a user may enable several and picks a default.
+Users turn on a second sign-in step in the web app's Settings. Today the methods are an **authenticator app** (TOTP) and an **email code**; a user may enable several and picks a default.
 Users with methods that can be lost (the authenticator) also get one-time **recovery codes**. The step applies to
 every sign-in that starts a new session, with a password or with Google; a silent SSO sign-in reuses a session that
 already passed it.
@@ -437,6 +438,49 @@ sequenceDiagram
   `/api/authorization-requests`; it lives as long as the challenge.
 - Sessions that passed the step have `SecondFactorVerified`; their access tokens carry `amr` `mfa` besides the first
   method.
+
+### Settings
+
+The web app's Settings page manages the methods through the BFF (`/api/auth/two-factor/…`), which calls the auth
+service's bearer endpoints (`/account/two-factor/…`) with the session's access token and passes their
+`Vaultly.Identity.ApiContracts` payloads through. Methods travel as their wire names, so neither the BFF nor the
+contracts change when a method is added.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as User
+    participant SPA as Web SPA (Settings)
+    participant BFF as Web API
+    participant A as Auth service
+
+    U->>SPA: Turn on (authenticator app)
+    SPA->>BFF: POST /api/auth/two-factor/methods/authenticator/setup
+    BFF->>A: POST /account/two-factor/methods/authenticator/setup (bearer)
+    Note over A: provider starts the setup: new key, encrypted<br/>in a TwoFactorSetup (10 min, 5 wrong codes)
+    A-->>SPA: prompt scan_qr_code (otpauth URI + key)
+    U->>SPA: code from the app
+    SPA->>BFF: POST …/methods/authenticator/confirm { code }
+    Note over A: provider checks the code: method on (first one is the default),<br/>10 recovery codes when the method gives them and none are left
+    A-->>SPA: recoveryCodes (shown once: Copy, Download, Done)
+    U->>SPA: Turn off (email codes)
+    SPA->>BFF: POST /api/auth/two-factor/confirmation
+    Note over A: TwoFactorConfirmation of this session:<br/>default method's step (e.g. email a code)
+    U->>SPA: code (or another method, or a recovery code)
+    SPA->>BFF: POST …/methods/email/disable { code, isRecoveryCode }
+    Note over A: confirmation passes once: method off,<br/>trusted browsers forgotten, email to the owner
+```
+
+- **Turning a method on** needs a code that proves the method works (`TwoFactorSetup`, one per user and method; opening
+  it again shows the same setup, "resend" starts over). Turning on needs no other confirmation: it only makes sign-in
+  stricter.
+- **Changes that weaken or reveal** (turning a method off, new recovery codes) need a code from one of the user's
+  methods or a recovery code, entered in a `TwoFactorConfirmation` bound to the caller's session. It works once,
+  expires with the step's lifetime and locks after five wrong codes; a locked one blocks new confirmations in that
+  session until it would have expired, so a stolen session cannot keep guessing.
+- Choosing the default method needs no code. Every change (on, off, new codes) emails the account's owner.
+- Refusals are `{ "error": … }` (400): `invalid_code`, `expired`, `too_many_attempts`, `resend_too_soon`,
+  `method_not_enabled`, `method_already_enabled`, `invalid_input`.
 
 ## Lifecycles
 
@@ -527,7 +571,7 @@ stateDiagram-v2
 | `Identity:AuthorizationRequestTtlMinutes` | auth | 10 | |
 | `Identity:SsoSessionTtlHours` | auth | 12 | |
 | `Identity:PasswordResetTtlMinutes` | auth | 30 | How long an emailed reset link works |
-| `Identity:TwoFactorChallengeTtlMinutes` | auth | 10 | How long the two-factor step of a sign-in (and its emailed code) works |
+| `Identity:TwoFactorChallengeTtlMinutes` | auth | 10 | How long a two-factor step works (and its emailed code): of a sign-in, of turning a method on, of confirming a change in Settings |
 | `Identity:TwoFactorTrustDays` | auth | 30 | How long a trusted browser skips two-step verification |
 | `ForwardedHeaders:KnownNetworks` | auth | empty (loopback only) | Proxy networks (CIDR) whose `X-Forwarded-For` gives the client address for throttles and rate limits. Docker: `172.16.0.0/12` (the Compose network of the login UI's nginx) |
 | `Smtp:Host`, `Smtp:Port`, `Smtp:UseStartTls`, `Smtp:Username`, `Smtp:Password`, `Smtp:FromAddress`, `Smtp:FromName` | auth | empty host (= no emails, logged); Development: `localhost:1025` without TLS | Mail server for reset emails; password only via environment. Docker: Mailpit (`http://localhost:8025`) |
@@ -567,8 +611,9 @@ its API share one origin for cookies.
 | Gateway routes to the services | `gateway/src/Vaultly.Gateway/appsettings.json` (`ReverseProxy`) |
 | Service side: internal token validation | `core/src/Vaultly.Core.Authentication/` (tests: `TestGateway` in `core/src/Vaultly.Core.Testing/`) |
 | Two-step verification: gate, challenge, method providers | `auth/src/Vaultly.Identity.Application/SignIn/SignInGate.cs`, `…/Application/TwoFactor/`, `…/Application/Features/TwoFactorSignIn/`, `…/Infrastructure/TwoFactor/AuthenticatorProvider.cs`, login UI `auth/web/src/pages/two-factor`, `auth/web/src/features/verify-two-factor` |
+| Two-step verification settings | `auth/src/Vaultly.Identity.Application/Features/TwoFactorSettings/`, `…/Api/Endpoints/TwoFactorSettingsEndpoints.cs`, BFF `web/src/api/Vaultly.Web.Api/Features/Auth/TwoFactorSettingsEndpoints.cs`, SPA `web/src/web/src/features/manage-two-factor` |
 | Token claim names, roles | `auth/src/Vaultly.Identity.PublicTypes/` (referenced by the gateway and core) |
-| `/token`, `/revoke`, `/sessions` request/response models | `auth/src/Vaultly.Identity.ApiContracts/` (referenced by the BFF) |
+| `/token`, `/revoke`, `/sessions`, `/account/two-factor` request/response models | `auth/src/Vaultly.Identity.ApiContracts/` (referenced by the BFF) |
 | Auth HTTP endpoints | `auth/src/Vaultly.Identity.Api/Api/OAuthEndpoints.cs`, `AdminEndpoints.cs` (admin console) |
 | Auth use cases (CQRS) | `auth/src/Vaultly.Identity.Application/Features/<Area>/<UseCase>/` |
 | Auth domain rules | `AuthorizationRequest`, `Session`, `AuthCode`, `CodeChallenge` in `auth/src/Vaultly.Identity.Domain` |

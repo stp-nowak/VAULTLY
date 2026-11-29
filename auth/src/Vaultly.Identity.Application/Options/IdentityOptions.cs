@@ -35,7 +35,7 @@ public sealed class IdentityOptions
     /// <summary>How long an emailed password reset link stays valid.</summary>
     public int PasswordResetTtlMinutes { get; set; } = 30;
 
-    /// <summary>How long a user has for the two-factor step of a sign-in.</summary>
+    /// <summary>How long a user has for a two-factor step: of a sign-in, of turning a method on, of confirming a change.</summary>
     public int TwoFactorChallengeTtlMinutes { get; set; } = 10;
 
     /// <summary>How long a browser the user trusts skips the two-factor step.</summary>

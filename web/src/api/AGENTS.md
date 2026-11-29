@@ -20,8 +20,10 @@ Vaultly.Web.Api/
     ├── Auth/                    # OIDC confidential client (authorize + PKCE, callback, logout), session cookie, tokens in Redis
     │   ├── AuthFeature.cs       #   DI + endpoint registration of the feature
     │   ├── AuthEndpoints.cs     #   /api/auth/{login,callback,user,sessions,logout}
+    │   ├── TwoFactorSettingsEndpoints.cs # /api/auth/two-factor/… → Identity /account/two-factor/… (contracts passed through)
     │   ├── AuthOptions.cs       #   section "Auth"
-    │   ├── IdentityService/     #   HTTP client of ./auth (/token, /revoke with client secret, /sessions); payloads from Vaultly.Identity.ApiContracts
+    │   ├── IdentityService/     #   HTTP client of ./auth (/token, /revoke with client secret, /sessions, /account/two-factor);
+    │   │                        #   payloads from Vaultly.Identity.ApiContracts
     │   └── Sessions/            #   WebSession, IWebSessionStore (Redis), cookies, UserSessionService, refresh lock
     └── Web/                     # Everything else the SPA needs
         ├── WebFeature.cs        #   DI + endpoint registration

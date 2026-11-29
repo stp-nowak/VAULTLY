@@ -1,3 +1,6 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
 using Microsoft.AspNetCore.DataProtection;
 
 using StackExchange.Redis;
@@ -5,7 +8,7 @@ using StackExchange.Redis;
 namespace Vaultly.Web.Api.Common.Hosting;
 
 /// <summary>
-/// Cross-feature infrastructure of the web API: Redis (session store + Data Protection key ring) and time.
+/// Cross-feature infrastructure of the web API: Redis (session store + Data Protection key ring), time and JSON.
 /// </summary>
 public static class PlatformServiceCollectionExtensions
 {
@@ -25,6 +28,10 @@ public static class PlatformServiceCollectionExtensions
         IHostEnvironment environment)
     {
         services.AddSingleton(TimeProvider.System);
+
+        // Enums reach the SPA spelled as the services spell them: snake_case strings, never numbers.
+        services.ConfigureHttpJsonOptions(options => options.SerializerOptions.Converters.Add(
+            new JsonStringEnumConverter(JsonNamingPolicy.SnakeCaseLower, allowIntegerValues: false)));
 
         var dataProtection = services.AddDataProtection().SetApplicationName("Vaultly.Web.Api");
         var redisConnectionString = configuration.GetConnectionString("Redis");

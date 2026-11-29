@@ -29,6 +29,7 @@ public static class AuthEndpoints
         group.MapGet("/sessions", GetSessionsAsync);
         group.MapDelete("/sessions/{id:guid}", RevokeSessionAsync);
         group.MapPost("/logout", LogoutAsync);
+        group.MapTwoFactorSettingsEndpoints();
 
         return endpoints;
     }

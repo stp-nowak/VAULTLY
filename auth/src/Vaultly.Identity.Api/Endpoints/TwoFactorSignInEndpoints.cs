@@ -9,6 +9,7 @@ using Vaultly.Identity.Application.Features.TwoFactorSignIn.RedeemSignInRecovery
 using Vaultly.Identity.Application.Features.TwoFactorSignIn.StartSignInStep;
 using Vaultly.Identity.Application.Features.TwoFactorSignIn.VerifySignInStep;
 using Vaultly.Identity.Application.Models;
+using Vaultly.Identity.Application.TwoFactor;
 using Vaultly.Identity.Domain.AuthorizationRequests.Exceptions;
 using Vaultly.Identity.Domain.TwoFactorChallenges.Exceptions;
 using Vaultly.Identity.Domain.Users.TwoFactor;

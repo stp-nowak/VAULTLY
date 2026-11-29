@@ -6,6 +6,7 @@ using Microsoft.Extensions.Options;
 
 using NUnit.Framework;
 
+using Vaultly.Identity.ApiContracts;
 using Vaultly.Web.Api.Features.Auth;
 using Vaultly.Web.Api.Features.Auth.IdentityService;
 
@@ -98,6 +99,93 @@ public sealed class IdentityServiceClientTests
             Assert.That(revoked, Is.False);
             Assert.That(handler.Requests.Single().Headers.Authorization!.ToString(), Is.EqualTo("Bearer access-1"));
         });
+    }
+
+    [Test]
+    public async Task GetTwoFactorStatusAsync_CallsTheAccountWithTheBearerToken()
+    {
+        var handler = new RecordingHandler(_ => Json(HttpStatusCode.OK, """
+            {"availableMethods":["authenticator","email"],"enabledMethods":["email"],"defaultMethod":"email","recoveryCodesLeft":0,"canReplaceRecoveryCodes":false}
+            """));
+
+        var result = await CreateSut(handler).GetTwoFactorStatusAsync("access-1", CancellationToken.None);
+        var request = handler.Requests.Single();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(request.RequestUri!.ToString(), Is.EqualTo("https://identity.test/account/two-factor"));
+            Assert.That(request.Headers.Authorization!.ToString(), Is.EqualTo("Bearer access-1"));
+            Assert.That(result.Error, Is.Null);
+            Assert.That(result.Value!.EnabledMethods, Is.EqualTo(new[] { "email" }));
+        });
+    }
+
+    [Test]
+    public async Task StartTwoFactorSetupAsync_ReadsThePromptKindAndEscapesTheMethod()
+    {
+        var handler = new RecordingHandler(_ => Json(HttpStatusCode.OK, """
+            {"prompt":{"kind":"scan_qr_code","destination":null,"keyUri":"otpauth://totp/x","key":"KEY"},"resendAvailableAt":null}
+            """));
+
+        var result = await CreateSut(handler).StartTwoFactorSetupAsync("access-1", "a/b", restart: true, CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(handler.Requests.Single().RequestUri!.AbsolutePath, Is.EqualTo("/account/two-factor/methods/a%2Fb/setup/restart"));
+            Assert.That(result.Value!.Prompt.Kind, Is.EqualTo(TwoFactorPromptKind.ScanQrCode));
+        });
+    }
+
+    [Test]
+    public async Task DisableTwoFactorMethodAsync_SendsTheCodeAndReturnsTheRefusal()
+    {
+        string? body = null;
+        var handler = new RecordingHandler(request =>
+        {
+            body = request.Content!.ReadAsStringAsync().Result;
+            return Json(HttpStatusCode.BadRequest, """{"error":"invalid_code"}""");
+        });
+
+        var error = await CreateSut(handler).DisableTwoFactorMethodAsync(
+            "access-1", "email", new AccountChangeRequest("123456", IsRecoveryCode: false), CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(error, Is.EqualTo(TwoFactorSettingsError.InvalidCode));
+            Assert.That(handler.Requests.Single().Method, Is.EqualTo(HttpMethod.Post));
+            Assert.That(body, Is.EqualTo("""{"code":"123456","isRecoveryCode":false}"""));
+        });
+    }
+
+    [Test]
+    public async Task ChooseDefaultTwoFactorMethodAsync_WhenAccepted_ReturnsNoError()
+    {
+        var handler = new RecordingHandler(_ => new HttpResponseMessage(HttpStatusCode.NoContent));
+
+        var error = await CreateSut(handler).ChooseDefaultTwoFactorMethodAsync("access-1", new DefaultTwoFactorMethodRequest("email"), CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(error, Is.Null);
+            Assert.That(handler.Requests.Single().Method, Is.EqualTo(HttpMethod.Put));
+        });
+    }
+
+    [Test]
+    public void TwoFactorCall_WhenTheTokenIsRejected_Throws()
+    {
+        var sut = CreateSut(new RecordingHandler(_ => new HttpResponseMessage(HttpStatusCode.Unauthorized)));
+
+        var exception = Assert.ThrowsAsync<IdentityServiceException>(() => sut.GetTwoFactorStatusAsync("access-1", CancellationToken.None));
+        Assert.That(exception!.StatusCode, Is.EqualTo(401));
+    }
+
+    [Test]
+    public void TwoFactorCall_WithABadRequestThatIsNoRefusal_Throws()
+    {
+        var sut = CreateSut(new RecordingHandler(_ => Json(HttpStatusCode.BadRequest, """{"title":"bad"}""")));
+
+        Assert.ThrowsAsync<IdentityServiceException>(() => sut.ReplaceRecoveryCodesAsync("access-1", new AccountChangeRequest("x", true), CancellationToken.None));
     }
 
     private static IdentityServiceClient CreateSut(HttpMessageHandler handler)
