@@ -55,7 +55,12 @@ internal sealed class WebApiFactory : WebApplicationFactory<Program>
     /// Client that neither follows redirects nor manages cookies, so tests can assert on raw responses.
     /// </summary>
     public HttpClient CreateRawClient()
-        => CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false, HandleCookies = false });
+        => CreateClient(new WebApplicationFactoryClientOptions
+        {
+            AllowAutoRedirect = false,
+            HandleCookies = false,
+            BaseAddress = new Uri("https://app.vaultly.local"),
+        });
 }
 
 /// <summary>
