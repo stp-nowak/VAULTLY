@@ -17,6 +17,6 @@ public sealed class GetTwoFactorStatusHandler(ITwoFactorStatusReadService readSe
             summary.EnabledMethods,
             summary.DefaultMethod,
             summary.RecoveryCodesLeft,
-            summary.EnabledMethods.Any(method => _twoFactorMethods.For(method).IssuesRecoveryCodes));
+            _twoFactorMethods.RecoveryCodesMethod(summary.EnabledMethods, summary.DefaultMethod));
     }
 }

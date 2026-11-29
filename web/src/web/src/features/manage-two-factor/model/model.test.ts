@@ -5,33 +5,36 @@ import { HttpError } from '@/shared/api';
 
 import { groupKey, recoveryCodesText } from '../lib/recoveryCodesFile';
 import { formatCountdown } from '../lib/useSecondsUntil';
-import { methodRows, showsRecoveryCodes } from './methodRows';
+import { methodRows } from './methodRows';
 import { promptInstruction } from './promptInstruction';
 import { settingsErrorKey } from './settingsErrorKey';
 
 const status: TwoFactorStatus = {
   availableMethods: ['authenticator', 'email'],
-  canReplaceRecoveryCodes: true,
   defaultMethod: 'authenticator',
   enabledMethods: ['authenticator'],
   recoveryCodesLeft: 8,
+  recoveryCodesMethod: 'authenticator',
 };
 
 describe('manage two-factor model', () => {
-  it('lists every offered method with whether it is on and the default', () => {
+  it('lists every offered method with whether it is on, the default and its recovery codes', () => {
     expect(methodRows(status)).toEqual([
-      { isDefault: true, isOn: true, method: 'authenticator' },
-      { isDefault: false, isOn: false, method: 'email' },
+      { hasRecoveryCodes: true, isDefault: true, isOn: true, method: 'authenticator' },
+      { hasRecoveryCodes: false, isDefault: false, isOn: false, method: 'email' },
     ]);
   });
 
-  it.each([
-    [status, true],
-    [{ ...status, canReplaceRecoveryCodes: false, recoveryCodesLeft: 0 }, false],
-    [{ ...status, canReplaceRecoveryCodes: false, recoveryCodesLeft: 3 }, true],
-    [{ ...status, enabledMethods: [] }, false],
-  ])('shows recovery codes only while they matter (%#)', (value, shown) => {
-    expect(showsRecoveryCodes(value)).toBe(shown);
+  it('shows recovery codes in no row when no method gives them', () => {
+    const emailOnly: TwoFactorStatus = {
+      ...status,
+      defaultMethod: 'email',
+      enabledMethods: ['email'],
+      recoveryCodesLeft: 0,
+      recoveryCodesMethod: null,
+    };
+
+    expect(methodRows(emailOnly).some((row) => row.hasRecoveryCodes)).toBe(false);
   });
 
   it('tells what to type by prompt kind', () => {

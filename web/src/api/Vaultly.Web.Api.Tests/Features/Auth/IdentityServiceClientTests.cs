@@ -105,7 +105,7 @@ public sealed class IdentityServiceClientTests
     public async Task GetTwoFactorStatusAsync_CallsTheAccountWithTheBearerToken()
     {
         var handler = new RecordingHandler(_ => Json(HttpStatusCode.OK, """
-            {"availableMethods":["authenticator","email"],"enabledMethods":["email"],"defaultMethod":"email","recoveryCodesLeft":0,"canReplaceRecoveryCodes":false}
+            {"availableMethods":["authenticator","email"],"enabledMethods":["email"],"defaultMethod":"email","recoveryCodesLeft":0,"recoveryCodesMethod":null}
             """));
 
         var result = await CreateSut(handler).GetTwoFactorStatusAsync("access-1", CancellationToken.None);

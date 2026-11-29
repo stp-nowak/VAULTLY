@@ -49,10 +49,10 @@ function fakeTwoFactorApi(account: Account): SentChange[] {
     http.get('*/api/auth/two-factor', () =>
       HttpResponse.json({
         availableMethods: ['authenticator', 'email'],
-        canReplaceRecoveryCodes: account.enabled.includes('authenticator'),
         defaultMethod: account.defaultMethod,
         enabledMethods: account.enabled,
         recoveryCodesLeft: account.recoveryCodesLeft,
+        recoveryCodesMethod: account.enabled.includes('authenticator') ? 'authenticator' : null,
       }),
     ),
     http.post('*/api/auth/two-factor/methods/:method/setup', ({ params }) =>
@@ -101,6 +101,7 @@ function fakeTwoFactorApi(account: Account): SentChange[] {
 
       account.enabled = account.enabled.filter((method) => method !== params.method);
       account.defaultMethod = account.enabled[0] ?? null;
+      account.recoveryCodesLeft = account.enabled.includes('authenticator') ? account.recoveryCodesLeft : 0;
       return new HttpResponse(null, { status: 204 });
     }),
     http.post('*/api/auth/two-factor/recovery-codes', async ({ request }) => {
@@ -136,7 +137,7 @@ describe('TwoFactorCard', () => {
     expect(within(methodRow('Authenticator app')).getByText('On')).toBeInTheDocument();
     expect(within(methodRow('Email code')).getByText('Off')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Turn on Email code' })).toBeInTheDocument();
-    expect(screen.getByText('8 codes left')).toBeInTheDocument();
+    expect(within(methodRow('Authenticator app')).getByText('8 codes left')).toBeInTheDocument();
     expect(screen.queryByText('Default method')).not.toBeInTheDocument();
   });
 
@@ -222,6 +223,22 @@ describe('TwoFactorCard', () => {
     expect(sent).toEqual([
       { body: { code: 'abcde-23456', isRecoveryCode: true }, path: '/api/auth/two-factor/methods/email/disable' },
     ]);
+  });
+
+  it('drops the recovery codes with the authenticator app, keeping email codes on', async () => {
+    const user = userEvent.setup();
+    fakeTwoFactorApi({ defaultMethod: 'authenticator', enabled: ['authenticator', 'email'], recoveryCodesLeft: 4 });
+    renderWithProviders(<TwoFactorCard />);
+
+    await user.click(await screen.findByRole('button', { name: 'Turn off Authenticator app' }));
+    expect(within(methodRow('Email code')).queryByText('Recovery codes')).not.toBeInTheDocument();
+    const confirm = await screen.findByRole('dialog', { name: /Confirm it.s you/ });
+    await user.type(await within(confirm).findByLabelText('Code'), goodCode);
+    await user.click(within(confirm).getByRole('button', { name: 'Confirm' }));
+
+    expect(await screen.findByRole('button', { name: 'Turn on Authenticator app' })).toBeInTheDocument();
+    expect(screen.queryByText('Recovery codes')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Generate new' })).not.toBeInTheDocument();
   });
 
   it('creates new recovery codes after the user confirms with their app', async () => {

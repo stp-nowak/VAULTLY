@@ -68,7 +68,7 @@ public static class TwoFactorSettingsEndpoints
                 [.. status.EnabledMethods.Select(WireNames.Of)],
                 status.DefaultMethod is { } method ? WireNames.Of(method) : null,
                 status.RecoveryCodesLeft,
-                status.CanReplaceRecoveryCodes));
+                status.RecoveryCodesMethod is { } codesMethod ? WireNames.Of(codesMethod) : null));
         });
 
     internal static Task<IResult> StartSetupAsync(string method, bool restart, HttpContext context, ISender sender)
