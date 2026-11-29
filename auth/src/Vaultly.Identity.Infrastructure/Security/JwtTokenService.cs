@@ -37,6 +37,10 @@ public sealed class JwtTokenService(IOptions<IdentityOptions> options, RsaKeyPro
             new(IdentityClaims.Name, user.Name.Value),
             new(IdentityClaims.Role, IdentityClaims.ValueOf(user.Role))
         };
+        if (session.SecondFactorVerified)
+        {
+            claims.Add(new Claim(IdentityClaims.AuthMethod, IdentityClaims.MultiFactorAuthMethod));
+        }
 
         var credentials = new SigningCredentials(_keyProvider.SecurityKey, SecurityAlgorithms.RsaSha256);
         var expires = now.AddMinutes(_options.AccessTokenTtlMinutes);

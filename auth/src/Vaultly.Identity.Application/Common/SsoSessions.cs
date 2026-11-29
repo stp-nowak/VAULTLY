@@ -19,7 +19,8 @@ internal static class SsoSessions
         ITokenGenerator tokenGenerator,
         ITokenHasher tokenHasher,
         IdentityOptions options,
-        DateTimeOffset now)
+        DateTimeOffset now,
+        bool secondFactorVerified = false)
     {
         var ssoToken = tokenGenerator.GenerateToken(32);
         var expiresAt = now.AddHours(options.SsoSessionTtlHours);
@@ -30,7 +31,8 @@ internal static class SsoSessions
             IpAddress.FromNullable(OAuthFlowUtilities.Truncate(ipAddress, 64)),
             new TokenHash(tokenHasher.HashToken(ssoToken)),
             now,
-            expiresAt);
+            expiresAt,
+            secondFactorVerified);
 
         return new StartedSsoSession(session, ssoToken, expiresAt);
     }

@@ -18,6 +18,7 @@ using Vaultly.Identity.Application.Features.Passwords.RequestPasswordReset;
 using Vaultly.Identity.Application.Features.Passwords.ResetPassword;
 using Vaultly.Identity.Application.Features.Passwords.SignInWithPassword;
 using Vaultly.Identity.Application.Models;
+using Vaultly.Identity.Application.SignIn;
 using Vaultly.Identity.Domain;
 using Vaultly.Identity.Domain.AuthorizationRequests.Exceptions;
 using Vaultly.Identity.Domain.PasswordResets;
@@ -38,7 +39,7 @@ public sealed class PasswordEndpointsTests
     [Test]
     public async Task SignIn_OnSuccess_SetsTheSsoCookieAndReturnsWhereToGo()
     {
-        _sender.Setup(x => x.Send(It.IsAny<SignInWithPasswordCommand>(), It.IsAny<CancellationToken>())).ReturnsAsync(SignedIn);
+        _sender.Setup(x => x.Send(It.IsAny<SignInWithPasswordCommand>(), It.IsAny<CancellationToken>())).ReturnsAsync(new SignInCompleted(SignedIn));
         var httpContext = CreateHttpContext();
 
         var result = await PasswordEndpoints.SignInAsync(Guid.NewGuid(), new PasswordEndpoints.PasswordSignInRequest("ada@example.com", "pw"), httpContext, _sender.Object);
@@ -56,7 +57,7 @@ public sealed class PasswordEndpointsTests
         var id = Guid.NewGuid();
         var httpContext = CreateHttpContext();
         httpContext.Request.Headers.UserAgent = "browser";
-        _sender.Setup(x => x.Send(It.IsAny<SignInWithPasswordCommand>(), It.IsAny<CancellationToken>())).ReturnsAsync(SignedIn);
+        _sender.Setup(x => x.Send(It.IsAny<SignInWithPasswordCommand>(), It.IsAny<CancellationToken>())).ReturnsAsync(new SignInCompleted(SignedIn));
 
         await PasswordEndpoints.SignInAsync(id, new PasswordEndpoints.PasswordSignInRequest(null, null), httpContext, _sender.Object);
 
@@ -70,7 +71,7 @@ public sealed class PasswordEndpointsTests
         var httpContext = CreateHttpContext();
         httpContext.Request.Headers.Cookie = $"{DeviceCookie.Name}=known-device";
         _sender.Setup(x => x.Send(It.IsAny<SignInWithPasswordCommand>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(SignedIn with { DeviceToken = "known-device" });
+            .ReturnsAsync(new SignInCompleted(SignedIn with { DeviceToken = "known-device" }));
 
         await PasswordEndpoints.SignInAsync(id, new PasswordEndpoints.PasswordSignInRequest("ada@example.com", "pw"), httpContext, _sender.Object);
 
@@ -90,7 +91,7 @@ public sealed class PasswordEndpointsTests
     [Test]
     public async Task SignIn_WithoutADeviceToken_SetsNoDeviceCookie()
     {
-        _sender.Setup(x => x.Send(It.IsAny<SignInWithPasswordCommand>(), It.IsAny<CancellationToken>())).ReturnsAsync(SignedIn);
+        _sender.Setup(x => x.Send(It.IsAny<SignInWithPasswordCommand>(), It.IsAny<CancellationToken>())).ReturnsAsync(new SignInCompleted(SignedIn));
         var httpContext = CreateHttpContext();
 
         await PasswordEndpoints.SignInAsync(Guid.NewGuid(), new PasswordEndpoints.PasswordSignInRequest("ada@example.com", "pw"), httpContext, _sender.Object);

@@ -1,13 +1,9 @@
-using Microsoft.Extensions.Options;
-
 using Serilog;
 
 using Vaultly.Core;
 using Vaultly.Core.Messaging;
 using Vaultly.Identity.Application.Common;
-using Vaultly.Identity.Application.Models;
-using Vaultly.Identity.Application.Options;
-using Vaultly.Identity.Application.Security;
+using Vaultly.Identity.Application.SignIn;
 using Vaultly.Identity.Domain.AuthorizationRequests;
 using Vaultly.Identity.Domain.AuthorizationRequests.Exceptions;
 using Vaultly.Identity.Domain.OAuthStates;
@@ -29,12 +25,10 @@ public sealed class HandleOAuthCallbackHandler(
     IUnitOfWork unitOfWork,
     IEnumerable<IExternalOAuthProvider> providers,
     ISignInSettingsRepository signInSettingsRepository,
-    ITokenGenerator tokenGenerator,
-    ITokenHasher tokenHasher,
+    SignInGate signInGate,
     TimeProvider clock,
-    IOptions<IdentityOptions> identityOptions,
     ILogger logger)
-    : ICommandHandler<HandleOAuthCallbackCommand, AuthCallbackResult>
+    : ICommandHandler<HandleOAuthCallbackCommand, SignInResult>
 {
     private readonly ISignInSettingsRepository _signInSettingsRepository = signInSettingsRepository;
     private readonly IOAuthStateRepository _oauthStateRepository = oauthStateRepository;
@@ -43,13 +37,11 @@ public sealed class HandleOAuthCallbackHandler(
     private readonly ISessionRepository _sessionRepository = sessionRepository;
     private readonly IUnitOfWork _unitOfWork = unitOfWork;
     private readonly IReadOnlyDictionary<ProviderId, IExternalOAuthProvider> _providers = providers.ToDictionary(x => x.Id);
-    private readonly ITokenGenerator _tokenGenerator = tokenGenerator;
-    private readonly ITokenHasher _tokenHasher = tokenHasher;
+    private readonly SignInGate _signInGate = signInGate;
     private readonly TimeProvider _clock = clock;
-    private readonly IdentityOptions _identityOptions = identityOptions.Value;
     private readonly ILogger _logger = logger.ForContext<HandleOAuthCallbackHandler>();
 
-    public async Task<AuthCallbackResult> Handle(HandleOAuthCallbackCommand request, CancellationToken cancellationToken)
+    public async Task<SignInResult> Handle(HandleOAuthCallbackCommand request, CancellationToken cancellationToken)
     {
         var provider = OAuthFlowUtilities.GetProvider(_providers, new ProviderId(request.ProviderId));
         await SignInMethodGuard.EnsureUsableAsync(provider, _signInSettingsRepository, cancellationToken);
@@ -118,22 +110,27 @@ public sealed class HandleOAuthCallbackHandler(
 
         user.UpdateProfile(new PersonName(identityInfo.Name), identityInfo.EmailVerified);
 
-        var started = SsoSessions.Start(
-            user.Id, new AuthMethod(provider.Id.Value), request.UserAgent, request.IpAddress, _tokenGenerator, _tokenHasher, _identityOptions, now);
-        _sessionRepository.Add(started.Session);
-
-        var redirectUrl = SignInCompletion.Complete(authorizationRequest, started.Session, _tokenGenerator, _tokenHasher, _identityOptions, now);
+        // The device cookie never reaches this cross-site callback, so a trusted browser is recognised only on the
+        // two-factor page (OpenSignInChallenge).
+        var result = _signInGate.Continue(
+            user,
+            authorizationRequest,
+            new AuthMethod(provider.Id.Value),
+            new SignInContext(request.UserAgent, request.IpAddress, DeviceToken: null),
+            knownDevice: null,
+            DeviceHandling.Ignore,
+            now);
 
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 
         _logger.Information(
-            "Handled OAuth callback for provider {ProviderId}, session {SessionId}, user {UserId}, client {ClientId}",
+            "Handled OAuth callback for provider {ProviderId}, user {UserId}, client {ClientId}, two-factor step {TwoFactorRequired}",
             provider.Id.Value,
-            started.Session.Id.Value,
             user.Id.Value,
-            authorizationRequest.ClientId.Value);
+            authorizationRequest.ClientId.Value,
+            result is TwoFactorRequired);
 
-        return new AuthCallbackResult(redirectUrl, started.SsoToken, started.ExpiresAt);
+        return result;
     }
 
     // Someone may have registered this email with a password without owning it. The provider has now proven who owns

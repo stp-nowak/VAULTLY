@@ -17,7 +17,7 @@ partial class IdentityDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261128230103_AddSignInThrottlesAndUserPasswords";
+    public override string LastMigrationId => "20261129001812_AddTwoFactorSignIn";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -27,6 +27,25 @@ partial class IdentityDbContextModelSnapshot : ModelSnapshot
             .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+
+        modelBuilder.Entity("Microsoft.AspNetCore.DataProtection.EntityFrameworkCore.DataProtectionKey", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<string>("FriendlyName")
+                    .HasColumnType("text");
+
+                b.Property<string>("Xml")
+                    .HasColumnType("text");
+
+                b.HasKey("Id");
+
+                b.ToTable("DataProtectionKeys");
+            });
 
         modelBuilder.Entity("Vaultly.Identity.Domain.AuthorizationRequests.AuthorizationRequest", b =>
             {
@@ -82,6 +101,9 @@ partial class IdentityDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasMaxLength(128)
                     .HasColumnType("character varying(128)");
+
+                b.Property<DateTimeOffset?>("TwoFactorTrustedUntil")
+                    .HasColumnType("timestamp with time zone");
 
                 b.Property<Guid>("UserId")
                     .HasColumnType("uuid");
@@ -268,6 +290,9 @@ partial class IdentityDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTimeOffset?>("RevokedAt")
                     .HasColumnType("timestamp with time zone");
 
+                b.Property<bool>("SecondFactorVerified")
+                    .HasColumnType("boolean");
+
                 b.Property<DateTimeOffset>("SsoExpiresAt")
                     .HasColumnType("timestamp with time zone");
 
@@ -340,6 +365,53 @@ partial class IdentityDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("SignInThrottles");
             });
 
+        modelBuilder.Entity("Vaultly.Identity.Domain.TwoFactorChallenges.TwoFactorChallenge", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("ActiveMethod")
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)");
+
+                b.Property<string>("AuthMethod")
+                    .IsRequired()
+                    .HasMaxLength(50)
+                    .HasColumnType("character varying(50)");
+
+                b.Property<Guid>("AuthorizationRequestId")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTimeOffset>("ExpiresAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<int>("FailedAttempts")
+                    .HasColumnType("integer");
+
+                b.Property<DateTimeOffset?>("PassedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("TokenHash")
+                    .IsRequired()
+                    .HasMaxLength(128)
+                    .HasColumnType("character varying(128)");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid");
+
+                b.HasKey("Id");
+
+                b.HasIndex("ExpiresAt");
+
+                b.HasIndex("TokenHash")
+                    .IsUnique();
+
+                b.ToTable("TwoFactorChallenges");
+            });
+
         modelBuilder.Entity("Vaultly.Identity.Domain.Users.ExternalIdentities.ExternalIdentity", b =>
             {
                 b.Property<Guid>("Id")
@@ -389,6 +461,10 @@ partial class IdentityDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTimeOffset>("CreatedAt")
                     .HasColumnType("timestamp with time zone");
 
+                b.Property<string>("DefaultTwoFactorMethod")
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)");
+
                 b.Property<string>("Email")
                     .IsRequired()
                     .HasMaxLength(320)
@@ -433,6 +509,38 @@ partial class IdentityDbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
             });
 
+        modelBuilder.Entity("Vaultly.Identity.Domain.TwoFactorChallenges.TwoFactorChallenge", b =>
+            {
+                b.OwnsMany("Vaultly.Identity.Domain.TwoFactorChallenges.TwoFactorChallengeStep", "Steps", b1 =>
+                    {
+                        b1.Property<Guid>("ChallengeId")
+                            .HasColumnType("uuid");
+
+                        b1.Property<string>("Method")
+                            .HasMaxLength(30)
+                            .HasColumnType("character varying(30)");
+
+                        b1.Property<DateTimeOffset?>("ResendAvailableAt")
+                            .HasColumnType("timestamp with time zone");
+
+                        b1.Property<DateTimeOffset>("StartedAt")
+                            .HasColumnType("timestamp with time zone");
+
+                        b1.Property<string>("State")
+                            .HasMaxLength(2048)
+                            .HasColumnType("character varying(2048)");
+
+                        b1.HasKey("ChallengeId", "Method");
+
+                        b1.ToTable("TwoFactorChallengeSteps");
+
+                        b1.WithOwner()
+                            .HasForeignKey("ChallengeId");
+                    });
+
+                b.Navigation("Steps");
+            });
+
         modelBuilder.Entity("Vaultly.Identity.Domain.Users.ExternalIdentities.ExternalIdentity", b =>
             {
                 b.HasOne("Vaultly.Identity.Domain.Users.User", null)
@@ -465,7 +573,55 @@ partial class IdentityDbContextModelSnapshot : ModelSnapshot
                             .HasForeignKey("UserId");
                     });
 
+                b.OwnsMany("Vaultly.Identity.Domain.Users.TwoFactor.RecoveryCode", "RecoveryCodes", b1 =>
+                    {
+                        b1.Property<Guid>("UserId")
+                            .HasColumnType("uuid");
+
+                        b1.Property<string>("Hash")
+                            .HasMaxLength(128)
+                            .HasColumnType("character varying(128)");
+
+                        b1.Property<DateTimeOffset?>("UsedAt")
+                            .HasColumnType("timestamp with time zone");
+
+                        b1.HasKey("UserId", "Hash");
+
+                        b1.ToTable("UserRecoveryCodes");
+
+                        b1.WithOwner()
+                            .HasForeignKey("UserId");
+                    });
+
+                b.OwnsMany("Vaultly.Identity.Domain.Users.TwoFactor.TwoFactorCredential", "TwoFactorCredentials", b1 =>
+                    {
+                        b1.Property<Guid>("UserId")
+                            .HasColumnType("uuid");
+
+                        b1.Property<string>("Method")
+                            .HasMaxLength(30)
+                            .HasColumnType("character varying(30)");
+
+                        b1.Property<DateTimeOffset>("EnabledAt")
+                            .HasColumnType("timestamp with time zone");
+
+                        b1.Property<string>("State")
+                            .HasMaxLength(2048)
+                            .HasColumnType("character varying(2048)");
+
+                        b1.HasKey("UserId", "Method");
+
+                        b1.ToTable("UserTwoFactorCredentials");
+
+                        b1.WithOwner()
+                            .HasForeignKey("UserId");
+                    });
+
                 b.Navigation("Password");
+
+                b.Navigation("RecoveryCodes");
+
+                b.Navigation("TwoFactorCredentials");
             });
 
         modelBuilder.Entity("Vaultly.Identity.Domain.Sessions.Session", b =>

@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -11,6 +12,7 @@ using Vaultly.Identity.Application.Features.Sessions.GetSessions;
 using Vaultly.Identity.Application.Features.SignInMethods;
 using Vaultly.Identity.Application.Features.Users;
 using Vaultly.Identity.Application.Security;
+using Vaultly.Identity.Application.TwoFactor;
 using Vaultly.Identity.Domain.AuthorizationRequests;
 using Vaultly.Identity.Domain.KnownDevices;
 using Vaultly.Identity.Domain.OAuthStates;
@@ -18,6 +20,7 @@ using Vaultly.Identity.Domain.PasswordResets;
 using Vaultly.Identity.Domain.Sessions;
 using Vaultly.Identity.Domain.SignInMethods;
 using Vaultly.Identity.Domain.SignInThrottles;
+using Vaultly.Identity.Domain.TwoFactorChallenges;
 using Vaultly.Identity.Domain.Users;
 using Vaultly.Identity.Infrastructure.AuthorizationRequests;
 using Vaultly.Identity.Infrastructure.Captcha;
@@ -31,6 +34,8 @@ using Vaultly.Identity.Infrastructure.Security;
 using Vaultly.Identity.Infrastructure.Sessions;
 using Vaultly.Identity.Infrastructure.SignInMethods;
 using Vaultly.Identity.Infrastructure.SignInThrottles;
+using Vaultly.Identity.Infrastructure.TwoFactor;
+using Vaultly.Identity.Infrastructure.TwoFactorChallenges;
 using Vaultly.Identity.Infrastructure.Users;
 
 namespace Vaultly.Identity.Infrastructure;
@@ -55,6 +60,7 @@ public static class DependencyInjection
         services.AddScoped<IPasswordResetRepository, PasswordResetRepository>();
         services.AddScoped<IKnownDeviceRepository, KnownDeviceRepository>();
         services.AddScoped<ISignInThrottleRepository, SignInThrottleRepository>();
+        services.AddScoped<ITwoFactorChallengeRepository, TwoFactorChallengeRepository>();
         services.AddScoped<ISessionRepository, SessionRepository>();
         services.AddScoped<IAuthorizationRequestRepository, AuthorizationRequestRepository>();
         services.AddScoped<ISignInSettingsRepository, SignInSettingsRepository>();
@@ -74,6 +80,13 @@ public static class DependencyInjection
         services.AddSingleton<IPasswordHasher, IdentityPasswordHasher>();
         services.AddSingleton<IJwtTokenService, JwtTokenService>();
         services.AddSingleton<IJwtKeyProvider, JwtKeyProvider>();
+        services.AddSingleton<IOneTimeCodeGenerator, RandomOneTimeCodeGenerator>();
+
+        services.AddDataProtection()
+            .SetApplicationName("vaultly-identity")
+            .PersistKeysToDbContext<IdentityDbContext>();
+        services.AddSingleton<ISecretProtector, DataProtectionSecretProtector>();
+        services.AddTwoFactorMethod<AuthenticatorProvider>();
 
         services.Configure<SmtpOptions>(configuration.GetSection(SmtpOptions.SectionName));
         services.AddSingleton<ChannelEmailQueue>();

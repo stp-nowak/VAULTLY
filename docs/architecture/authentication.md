@@ -70,9 +70,14 @@ flowchart LR
 | Internal token | JWT (RS256), never leaves the server side | Issued by the gateway per forwarded request: `iss` gateway, `aud` = the called service, only `sub`, `sid`, `role`; at most 5 min and never past the access token's expiry; validated with the gateway's `/.well-known/jwks.json` |
 | User role | Identity DB | `user` (default) or `admin`; admins use the admin console. At least one admin always remains |
 | Password | Identity DB | Only a salted PBKDF2 hash and when it was set, in its own `UserPasswords` table (1:1 with the user) |
-| Known device | Identity DB | `KnownDevices`: user, hash of the device cookie, created and last used |
+| Known device | Identity DB | `KnownDevices`: user, hash of the device cookie, created and last used, trusted to skip two-step verification until |
 | Sign-in throttle | Identity DB | `SignInThrottles`: per account and source (a known device, or else the client address): wrong passwords in a row and the end of a pause |
 | `PasswordReset` | Identity DB | Emailed reset link: user, SHA-256 hash of the token, issued/expires (30 min), used or cancelled time. Only the newest pending link of a user works |
+| `vaultly_2fa` cookie | Browser, auth origin | HttpOnly, Secure, `SameSite=Lax`, path `/api/authorization-requests`, 10 min; random token of the two-factor step of one sign-in; only its hash is stored |
+| Two-factor methods | Identity DB | `UserTwoFactorCredentials`: method, enabled at, provider state encrypted with Data Protection; `Users.DefaultTwoFactorMethod` |
+| Recovery codes | Identity DB | `UserRecoveryCodes`: SHA-256 hash, used at |
+| `TwoFactorChallenge` | Identity DB | Second step of one sign-in: user, authorization request, first method, hash of the `vaultly_2fa` token, steps per method (encrypted state, resend time), wrong codes; 10 min |
+| Data Protection keys | Identity DB | `DataProtectionKeys`: the key ring encrypting two-factor state |
 | Sign-in settings | Identity DB | One row listing the sign-in methods admins switched off; every other method is on |
 
 ## 1. First sign-in
@@ -382,6 +387,57 @@ sequenceDiagram
   separate notifications service fed by integration events; reset links never travel over the message bus, where the
   outbox would store the raw token.
 
+## 8. Two-step verification
+
+Users can turn on a second sign-in step (the settings screens come with the web app's Settings page). Today the
+methods are an **authenticator app** (TOTP) and an **email code**; a user may enable several and picks a default.
+Users with methods that can be lost (the authenticator) also get one-time **recovery codes**. The step applies to
+every sign-in that starts a new session, with a password or with Google; a silent SSO sign-in reuses a session that
+already passed it.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as User
+    participant UI as Auth UI
+    participant A as Auth service
+
+    U->>UI: password form (or back from Google's callback)
+    UI->>A: POST …/password-sign-in
+    Note over A: password right, user has 2FA, browser not trusted:<br/>store TwoFactorChallenge (hash of a random token, 10 min),<br/>keep the authorization request open as long, no session yet
+    A-->>UI: 200 twoFactorRequired, Set-Cookie vaultly_2fa
+    Note over A: Google: the callback does the same and<br/>redirects the browser to the login UI /two-factor?request=id
+    UI->>A: POST /api/authorization-requests/id/two-factor
+    Note over A: trusted browser (vaultly_device): finish now<br/>else start the default method's step (e.g. email the code)
+    A-->>UI: methods, default, active method, prompt, resend time
+    U->>UI: code (+ "trust this device for 30 days")
+    UI->>A: POST …/two-factor/verify (or …/recovery-code)
+    Note over A: provider checks the code: pass the challenge,<br/>start the Session (amr adds mfa), issue the auth code,<br/>remember (and maybe trust) the device
+    A-->>UI: 200 redirectUrl, Set-Cookie vaultly_sso + vaultly_device, clear vaultly_2fa
+    UI->>U: full-page navigation to the client callback
+```
+
+- **Methods are plug-ins.** Each `TwoFactorMethod` value has one `ITwoFactorMethodProvider` that starts a step (e.g.
+  emails a code), describes it with a generic prompt (`enter_generated_code`, `code_sent` with a masked address) and
+  checks codes. The flow, endpoints, storage and UI never mention a method. To add one: the enum value, a provider
+  registered with `AddTwoFactorMethod<T>()`, the login UI's `TwoFactorMethod` union and its texts; a new UI
+  component only for a new prompt kind. A test fails when a method has no provider.
+- **Storage:** what a method needs (the authenticator's key and last used time step, an emailed code) is provider
+  state encrypted with ASP.NET Core Data Protection, whose key ring lives in the Identity database
+  (`DataProtectionKeys`). Recovery codes are stored as SHA-256 hashes. The challenge stores only the hash of its
+  cookie token.
+- **Wrong codes:** five per challenge, then it is locked and the user signs in again from the first step. Codes are
+  compared in constant time. Authenticator codes are accepted one 30-second step early or late and never twice
+  (replay). An emailed code works as long as the challenge; a new one can be requested once a minute, and a refused
+  resend sends nothing. Every endpoint is also under the per-address rate limit of the password endpoints.
+- **Trusted browsers** (`KnownDevice.TwoFactorTrustedUntil`, 30 days) skip the step. A password reset forgets every
+  trust of the account. Google's callback is cross-site, so `vaultly_device` (SameSite=Strict) never reaches it: the
+  callback always issues a challenge and the trust check happens when the login UI opens it.
+- **`vaultly_2fa`** is `SameSite=Lax` (it is set on Google's redirect back) and scoped to
+  `/api/authorization-requests`; it lives as long as the challenge.
+- Sessions that passed the step have `SecondFactorVerified`; their access tokens carry `amr` `mfa` besides the first
+  method.
+
 ## Lifecycles
 
 ```mermaid
@@ -426,6 +482,10 @@ stateDiagram-v2
 | Locking the owner out by guessing wrong on purpose | Failures count per source: a known device (`vaultly_device` cookie) is never paused by failures from elsewhere; device tokens are always issued, never adopted | `KnownDevice`, `DeviceRecognition`, `DeviceCookie` |
 | Spoofed client address | `X-Forwarded-For` is honoured only from configured proxy networks (and loopback) | `TrustedProxies`, `UseForwardedHeaders` |
 | Bots creating accounts | Cloudflare Turnstile token checked server-side before registration, fail closed; per-address rate limit | `ICaptchaVerifier`, `TurnstileCaptchaVerifier`, `RegisterWithPasswordHandler` |
+| Stolen password | Optional two-step verification (authenticator, email code, recovery codes) before any session exists; 5 wrong codes lock the challenge | `SignInGate`, `TwoFactorChallenge`, `ITwoFactorMethodProvider` |
+| Replayed or guessed second-factor codes | TOTP time step remembered per credential; codes compared in constant time; 10-minute challenge bound to the browser by a cookie hash | `AuthenticatorProvider`, `OneTimeCodes`, `TwoFactorChallengeCookie` |
+| Second-factor secrets leaking from the database | Provider state encrypted with Data Protection; recovery codes hashed | `DataProtectionSecretProtector`, `User.RecoveryCodes` |
+| Email code flooding | One code per minute per challenge, refused resends send nothing; per-address rate limit | `TwoFactorChallenge.EnsureCanStartStep`, `EmailCodeProvider` |
 | Account enumeration through sign-in | One answer (`invalid_credentials`) and the same hashing work for every failure | `SignInWithPasswordHandler`, `IPasswordHasher.VerifyWithoutAccount` |
 | Taking over an account through password reset | Single-use 256-bit token, only its hash stored, 30 min, only the newest link valid; the owner can cancel it from the email; reset ends every session | `PasswordReset`, `ResetPasswordHandler` |
 | Account enumeration or mail flooding through password reset | Same 202 and message for every email; mail sent in the background; one mail per minute per account; per-address rate limit | `RequestPasswordResetHandler`, `PasswordReset.AllowsAnotherAt`, `PasswordEndpoints` |
@@ -450,6 +510,7 @@ stateDiagram-v2
 | Google denied or failed, callback error | Auth UI `/error?code=access_denied`, `login_failed` or `request_expired` |
 | Unknown client or unregistered `redirect_uri` at `/authorize` | Auth UI `/error?code=invalid_request` |
 | `state` mismatch or failed code exchange in the BFF | Web `/login?error=invalid_state` or `login_failed` with "Try again" |
+| Two-step verification expired or locked after 5 wrong codes | Auth UI `/two-factor`: "This sign-in expired or had too many wrong codes. Sign in again." + back to sign in |
 | Password reset link used, expired, replaced or cancelled | Auth UI `/reset-password`: "This link is no longer valid. Ask for a new one from the sign-in page." |
 | Session ended (refresh rejected) | Web landing page; "Log in" is silent if the SSO session is still active |
 | `/app` opened without a session | Web landing page; "Log in" returns to the page the user asked for |
@@ -466,6 +527,8 @@ stateDiagram-v2
 | `Identity:AuthorizationRequestTtlMinutes` | auth | 10 | |
 | `Identity:SsoSessionTtlHours` | auth | 12 | |
 | `Identity:PasswordResetTtlMinutes` | auth | 30 | How long an emailed reset link works |
+| `Identity:TwoFactorChallengeTtlMinutes` | auth | 10 | How long the two-factor step of a sign-in (and its emailed code) works |
+| `Identity:TwoFactorTrustDays` | auth | 30 | How long a trusted browser skips two-step verification |
 | `ForwardedHeaders:KnownNetworks` | auth | empty (loopback only) | Proxy networks (CIDR) whose `X-Forwarded-For` gives the client address for throttles and rate limits. Docker: `172.16.0.0/12` (the Compose network of the login UI's nginx) |
 | `Smtp:Host`, `Smtp:Port`, `Smtp:UseStartTls`, `Smtp:Username`, `Smtp:Password`, `Smtp:FromAddress`, `Smtp:FromName` | auth | empty host (= no emails, logged); Development: `localhost:1025` without TLS | Mail server for reset emails; password only via environment. Docker: Mailpit (`http://localhost:8025`) |
 | `Captcha:SiteKey`, `Captcha:SecretKey` | auth | required (startup fails without them); Development: Cloudflare's always-pass test keys | Cloudflare Turnstile keys for registration; secret only via environment (`Captcha__SecretKey`) |
@@ -503,6 +566,7 @@ its API share one origin for cookies.
 | Gateway: internal tokens, their JWKS | `gateway/src/Vaultly.Gateway/InternalTokens/` |
 | Gateway routes to the services | `gateway/src/Vaultly.Gateway/appsettings.json` (`ReverseProxy`) |
 | Service side: internal token validation | `core/src/Vaultly.Core.Authentication/` (tests: `TestGateway` in `core/src/Vaultly.Core.Testing/`) |
+| Two-step verification: gate, challenge, method providers | `auth/src/Vaultly.Identity.Application/SignIn/SignInGate.cs`, `…/Application/TwoFactor/`, `…/Application/Features/TwoFactorSignIn/`, `…/Infrastructure/TwoFactor/AuthenticatorProvider.cs`, login UI `auth/web/src/pages/two-factor`, `auth/web/src/features/verify-two-factor` |
 | Token claim names, roles | `auth/src/Vaultly.Identity.PublicTypes/` (referenced by the gateway and core) |
 | `/token`, `/revoke`, `/sessions` request/response models | `auth/src/Vaultly.Identity.ApiContracts/` (referenced by the BFF) |
 | Auth HTTP endpoints | `auth/src/Vaultly.Identity.Api/Api/OAuthEndpoints.cs`, `AdminEndpoints.cs` (admin console) |

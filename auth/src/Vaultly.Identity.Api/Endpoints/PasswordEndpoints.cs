@@ -11,7 +11,7 @@ using Vaultly.Identity.Application.Features.Passwords.RegisterWithPassword;
 using Vaultly.Identity.Application.Features.Passwords.RequestPasswordReset;
 using Vaultly.Identity.Application.Features.Passwords.ResetPassword;
 using Vaultly.Identity.Application.Features.Passwords.SignInWithPassword;
-using Vaultly.Identity.Application.Models;
+using Vaultly.Identity.Application.SignIn;
 using Vaultly.Identity.Domain;
 using Vaultly.Identity.Domain.AuthorizationRequests.Exceptions;
 using Vaultly.Identity.Domain.PasswordResets;
@@ -40,7 +40,8 @@ public static class PasswordEndpoints
         });
 
     /// <summary>
-    /// Maps <c>POST /api/authorization-requests/{id}/password-sign-in</c> and <c>…/registration</c>.
+    /// Maps <c>POST /api/authorization-requests/{id}/password-sign-in</c> and <c>…/registration</c>. A sign-in that
+    /// needs a two-factor step answers <c>{ "twoFactorRequired": true }</c> with the challenge cookie instead.
     /// </summary>
     public static IEndpointRouteBuilder MapPasswordEndpoints(this IEndpointRouteBuilder app)
     {
@@ -118,7 +119,7 @@ public static class PasswordEndpoints
             context.RequestAborted));
 
     internal static Task<IResult> RegisterAsync(Guid id, RegistrationRequest body, HttpContext context, ISender sender)
-        => SignInBrowserAsync(context, () => sender.Send(
+        => SignInBrowserAsync(context, async () => new SignInCompleted(await sender.Send(
             new RegisterWithPasswordCommand(
                 id,
                 body.Name ?? string.Empty,
@@ -128,20 +129,22 @@ public static class PasswordEndpoints
                 UserAgent(context),
                 IpAddress(context),
                 DeviceCookie.Read(context.Request)),
-            context.RequestAborted));
+            context.RequestAborted)));
 
-    private static async Task<IResult> SignInBrowserAsync(HttpContext context, Func<Task<AuthCallbackResult>> signIn)
+    private static async Task<IResult> SignInBrowserAsync(HttpContext context, Func<Task<SignInResult>> signIn)
     {
         try
         {
-            var result = await signIn();
-            SsoCookie.Set(context.Response, result.SsoToken, result.SsoExpiresAt);
-            if (result.DeviceToken is { } deviceToken)
+            switch (await signIn())
             {
-                DeviceCookie.Set(context.Response, deviceToken);
+                case TwoFactorRequired challenge:
+                    TwoFactorChallengeCookie.Set(context.Response, challenge.ChallengeToken, challenge.ExpiresAt);
+                    return Results.Ok(new { twoFactorRequired = true });
+                case SignInCompleted { Result: var result }:
+                    return Results.Ok(new { redirectUrl = SignedIn.Write(context.Response, result) });
+                default:
+                    throw new InvalidOperationException("Unknown sign-in result.");
             }
-
-            return Results.Ok(new { redirectUrl = result.RedirectUrl });
         }
         catch (PasswordSignInException ex) when (ex.Failure == PasswordSignInFailure.EmailTaken)
         {

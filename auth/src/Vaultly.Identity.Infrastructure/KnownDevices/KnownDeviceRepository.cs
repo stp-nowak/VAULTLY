@@ -16,6 +16,9 @@ public sealed class KnownDeviceRepository(IdentityDbContext dbContext) : IKnownD
 
     public void Add(KnownDevice device) => _dbContext.KnownDevices.Add(device);
 
+    public async Task<IReadOnlyList<KnownDevice>> GetAllForUserAsync(UserId userId, CancellationToken cancellationToken)
+        => await _dbContext.KnownDevices.Where(x => x.UserId == userId).ToListAsync(cancellationToken);
+
     public Task<KnownDevice?> GetAsync(UserId userId, TokenHash tokenHash, CancellationToken cancellationToken)
         => _dbContext.KnownDevices.SingleOrDefaultAsync(x => x.UserId == userId && x.TokenHash == tokenHash, cancellationToken);
 }

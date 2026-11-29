@@ -1,6 +1,9 @@
 using Microsoft.Extensions.DependencyInjection;
 
 using Vaultly.Identity.Application.Common;
+using Vaultly.Identity.Application.SignIn;
+using Vaultly.Identity.Application.TwoFactor;
+using Vaultly.Identity.Application.TwoFactor.Email;
 
 namespace Vaultly.Identity.Application;
 
@@ -20,6 +23,9 @@ public static class DependencyInjection
         // Registered clients are static configuration: parse and validate them once.
         services.AddSingleton<IClientRegistry, ClientRegistry>();
         services.AddScoped<SignInMethodCatalog>();
+        services.AddScoped<SignInGate>();
+        services.AddScoped<TwoFactorMethods>();
+        services.AddTwoFactorMethod<EmailCodeProvider>();
 
         return services;
     }

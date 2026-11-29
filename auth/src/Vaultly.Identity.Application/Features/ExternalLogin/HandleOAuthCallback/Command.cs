@@ -1,14 +1,14 @@
 using Vaultly.Core.Messaging;
-using Vaultly.Identity.Application.Models;
+using Vaultly.Identity.Application.SignIn;
 
 namespace Vaultly.Identity.Application.Features.ExternalLogin.HandleOAuthCallback;
 
 /// <summary>
-/// Command to handle an OAuth callback.
+/// Finishes a provider sign-in; a user with two-factor sign-in on gets a challenge instead of a session.
 /// </summary>
 public sealed record HandleOAuthCallbackCommand(
     string ProviderId,
     string Code,
     string State,
     string? UserAgent,
-    string? IpAddress) : ICommand<AuthCallbackResult>;
+    string? IpAddress) : ICommand<SignInResult>;

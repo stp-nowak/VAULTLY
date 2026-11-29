@@ -1,7 +1,7 @@
 using Vaultly.Identity.Application.Security;
 using Vaultly.Identity.Domain.Sessions;
 
-namespace Vaultly.Identity.Application.Features.Passwords;
+namespace Vaultly.Identity.Application.SignIn;
 
 internal static class SubmittedTokens
 {

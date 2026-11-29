@@ -3,6 +3,7 @@ using Serilog;
 using Vaultly.Core;
 using Vaultly.Core.Messaging;
 using Vaultly.Identity.Application.Security;
+using Vaultly.Identity.Application.SignIn;
 using Vaultly.Identity.Domain.PasswordResets;
 
 namespace Vaultly.Identity.Application.Features.Passwords.CancelPasswordReset;

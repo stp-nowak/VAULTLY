@@ -14,6 +14,10 @@ public enum ApiError
     LastSignInMethod,
     ResetLinkInvalid,
     CaptchaFailed,
+    InvalidCode,
+    ChallengeExpired,
+    ResendTooSoon,
+    TwoFactorMethodNotEnabled,
 }
 
 /// <summary>Body of an API error response.</summary>

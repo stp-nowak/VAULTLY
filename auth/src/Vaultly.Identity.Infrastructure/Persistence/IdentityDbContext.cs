@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
 using Vaultly.Core;
@@ -10,12 +11,13 @@ using Vaultly.Identity.Domain.Sessions.AuthCodes;
 using Vaultly.Identity.Domain.Sessions.RefreshTokens;
 using Vaultly.Identity.Domain.SignInMethods;
 using Vaultly.Identity.Domain.SignInThrottles;
+using Vaultly.Identity.Domain.TwoFactorChallenges;
 using Vaultly.Identity.Domain.Users;
 using Vaultly.Identity.Domain.Users.ExternalIdentities;
 
 namespace Vaultly.Identity.Infrastructure.Persistence;
 
-public sealed class IdentityDbContext : DbContext
+public sealed class IdentityDbContext : DbContext, IDataProtectionKeyContext
 {
     public IdentityDbContext(DbContextOptions<IdentityDbContext> options) : base(options)
     {
@@ -32,6 +34,10 @@ public sealed class IdentityDbContext : DbContext
     public DbSet<PasswordReset> PasswordResets => Set<PasswordReset>();
     public DbSet<KnownDevice> KnownDevices => Set<KnownDevice>();
     public DbSet<SignInThrottle> SignInThrottles => Set<SignInThrottle>();
+    public DbSet<TwoFactorChallenge> TwoFactorChallenges => Set<TwoFactorChallenge>();
+
+    /// <summary>Data Protection key ring, which encrypts two-factor secrets; never expose or log it.</summary>
+    public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
