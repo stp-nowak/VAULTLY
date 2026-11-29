@@ -19,7 +19,7 @@
 | `/cancel-password-reset?token=<t>` | `pages/cancel-password-reset` | "Didn't ask to reset your password?" + button (`features/cancel-password-reset`); cancels only on the button press (mail scanners open links). |
 | `/error?code=<code>` | `pages/sign-in-error` | "Sign-in didn't complete" + message for `login_failed`, `access_denied`, `invalid_request`, `request_expired` (anything else → `login_failed`). |
 | `/logged-out` | `pages/logged-out` | "You're signed out." |
-| `/` | — | Redirects to `/logged-out`. |
+| `/` | `pages/home` | The login UI opened directly: "Vaultly sign-in" + "Open the app you want to use and sign in from there." (signing in always starts from an app). |
 | `/admin` | `pages/admin-console` | Layout of the admin console: loads `GET /api/admin/me`; admin → console frame (`widgets/console-shell`) + child page; 403 → "No access" + sign out; 401 → "Signing you in…" and a full-page navigation to `/api/admin/sign-in`. `/admin/` redirects to `/admin/users`. |
 | `/admin/users?search=&page=` | `pages/admin-users` | Users newest first with role select (`features/assign-user-role`), sign-in methods and join date; search by email or name; pages of 20. |
 | `/admin/sign-in-methods` | `pages/admin-sign-in-methods` | Every sign-in method with a switch (`features/toggle-sign-in-method`) and whether it is offered, switched off or not set up on this server (switch disabled). |

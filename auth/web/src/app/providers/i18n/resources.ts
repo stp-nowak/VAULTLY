@@ -16,6 +16,7 @@ import { adminSignInMethodsTranslations } from '@/pages/admin-sign-in-methods';
 import { adminUsersTranslations } from '@/pages/admin-users';
 import { cancelPasswordResetPageTranslations } from '@/pages/cancel-password-reset';
 import { forgotPasswordTranslations } from '@/pages/forgot-password';
+import { homeTranslations } from '@/pages/home';
 import { loggedOutTranslations } from '@/pages/logged-out';
 import { loginTranslations } from '@/pages/login';
 import { registerTranslations } from '@/pages/register';
@@ -47,6 +48,7 @@ export const namespaces = {
   'pages/admin-users': adminUsersTranslations,
   'pages/cancel-password-reset': cancelPasswordResetPageTranslations,
   'pages/forgot-password': forgotPasswordTranslations,
+  'pages/home': homeTranslations,
   'pages/logged-out': loggedOutTranslations,
   'pages/login': loginTranslations,
   'pages/register': registerTranslations,
