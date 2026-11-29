@@ -9,15 +9,20 @@ import { signInWithPassword, type PasswordCredentials } from '../api/signInWithP
 import { signInErrorKey } from '../model/signInError';
 
 interface PasswordSignInFormProps {
+  /** The password was right, but the user must also pass their two-factor step. */
+  onTwoFactorRequired: () => void;
   requestId: string;
 }
 
-/** Email and password sign-in; on success the browser leaves for the app that asked for the sign-in. */
-export function PasswordSignInForm({ requestId }: PasswordSignInFormProps) {
+/**
+ * Email and password sign-in; on success the browser leaves for the app that asked for the sign-in, or goes on to
+ * the two-factor step.
+ */
+export function PasswordSignInForm({ onTwoFactorRequired, requestId }: PasswordSignInFormProps) {
   const { t } = useTranslation(['features/sign-in-with-password', 'domain/authorization-request', 'common']);
   const mutation = useMutation({
     mutationFn: (credentials: PasswordCredentials) => signInWithPassword(requestId, credentials),
-    onSuccess: (redirectUrl) => navigateToUrl(redirectUrl),
+    onSuccess: (outcome) => (outcome.kind === 'redirect' ? navigateToUrl(outcome.url) : onTwoFactorRequired()),
   });
   const isBusy = mutation.isPending || mutation.isSuccess;
 

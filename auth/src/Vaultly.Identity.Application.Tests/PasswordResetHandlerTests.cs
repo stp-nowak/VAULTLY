@@ -11,6 +11,7 @@ using Vaultly.Identity.Application.Features.Passwords.RequestPasswordReset;
 using Vaultly.Identity.Application.Features.Passwords.ResetPassword;
 using Vaultly.Identity.Application.Options;
 using Vaultly.Identity.Application.Security;
+using Vaultly.Identity.Domain.KnownDevices;
 using Vaultly.Identity.Domain.PasswordResets;
 using Vaultly.Identity.Domain.Sessions;
 using Vaultly.Identity.Domain.SignInMethods;
@@ -41,6 +42,7 @@ public sealed class PasswordResetHandlerTests
     private List<EmailMessage> _sent = null!;
     private List<PasswordReset> _added = null!;
     private InMemorySignInThrottles _throttles = null!;
+    private InMemoryKnownDevices _devices = null!;
 
     [SetUp]
     public void SetUp()
@@ -57,6 +59,7 @@ public sealed class PasswordResetHandlerTests
         _tokenGenerator.Setup(x => x.GenerateToken(32)).Returns(Token);
         _sent = [];
         _throttles = new InMemorySignInThrottles();
+        _devices = new InMemoryKnownDevices();
     }
 
     [Test]
@@ -207,6 +210,27 @@ public sealed class PasswordResetHandlerTests
         Assert.That(_throttles.Items.Select(x => x.UserId), Has.None.EqualTo(user.Id).And.Exactly(1).Items);
     }
 
+    [Test]
+    public async Task Reset_StopsEveryBrowserOfTheAccountFromSkippingTheTwoFactorStep()
+    {
+        var user = UserWithPassword();
+        PendingReset(user);
+        var trusted = KnownDevice.Register(user.Id, new TokenHash("hash:device"), Now);
+        trusted.TrustForTwoFactor(Now.AddDays(30));
+        var someoneElses = KnownDevice.Register(UserId.New(), new TokenHash("hash:other"), Now);
+        someoneElses.TrustForTwoFactor(Now.AddDays(30));
+        _devices.Add(trusted);
+        _devices.Add(someoneElses);
+
+        await CreateResetHandler().Handle(new ResetPasswordCommand(Token, NewPassword), CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(trusted.IsTrustedForTwoFactor(Now), Is.False);
+            Assert.That(someoneElses.IsTrustedForTwoFactor(Now), Is.True);
+        });
+    }
+
     [TestCase("unknown-token")]
     [TestCase("")]
     public void Reset_WithAnUnknownLink_IsRefused(string token)
@@ -305,7 +329,7 @@ public sealed class PasswordResetHandlerTests
             Logger());
 
     private ResetPasswordHandler CreateResetHandler()
-        => new(_resets.Object, _users.Object, _sessions.Object, _throttles, _settings.Object, _unitOfWork.Object, Hasher, TokenHasher(), Clock(), Logger());
+        => new(_resets.Object, _users.Object, _sessions.Object, _throttles, _devices, _settings.Object, _unitOfWork.Object, Hasher, TokenHasher(), Clock(), Logger());
 
     private CancelPasswordResetHandler CreateCancelHandler() => new(_resets.Object, _unitOfWork.Object, TokenHasher(), Clock(), Logger());
 

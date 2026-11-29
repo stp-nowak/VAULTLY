@@ -3,7 +3,10 @@ using Vaultly.Identity.Domain.KnownDevices;
 using Vaultly.Identity.Domain.Sessions;
 using Vaultly.Identity.Domain.Users;
 
-namespace Vaultly.Identity.Application.Features.Passwords;
+namespace Vaultly.Identity.Application.SignIn;
+
+/// <summary>A known device and the token for its cookie.</summary>
+internal sealed record RememberedDevice(KnownDevice Device, string Token);
 
 internal static class DeviceRecognition
 {
@@ -24,7 +27,7 @@ internal static class DeviceRecognition
     /// in the device cookie. A token the browser sent is never adopted: a planted one would let someone else's wrong
     /// passwords count against this device.
     /// </summary>
-    public static string Remember(
+    public static RememberedDevice Remember(
         IKnownDeviceRepository devices,
         ITokenGenerator tokenGenerator,
         ITokenHasher tokenHasher,
@@ -36,11 +39,12 @@ internal static class DeviceRecognition
         if (knownDevice is not null && deviceToken is not null)
         {
             knownDevice.MarkUsed(now);
-            return deviceToken;
+            return new RememberedDevice(knownDevice, deviceToken);
         }
 
         var token = tokenGenerator.GenerateToken(TokenBytes);
-        devices.Add(KnownDevice.Register(userId, new TokenHash(tokenHasher.HashToken(token)), now));
-        return token;
+        var device = KnownDevice.Register(userId, new TokenHash(tokenHasher.HashToken(token)), now);
+        devices.Add(device);
+        return new RememberedDevice(device, token);
     }
 }

@@ -6,7 +6,10 @@ using Vaultly.Identity.Api.Contracts;
 using Vaultly.Identity.Api.Endpoints;
 using Vaultly.Identity.Api.Http;
 using Vaultly.Identity.Application.Features.Authorization.GetAuthorizationRequest;
+using Vaultly.Identity.Application.Features.TwoFactorSignIn;
 using Vaultly.Identity.Application.Features.Users.GetConsoleUser;
+using Vaultly.Identity.Application.TwoFactor;
+using Vaultly.Identity.Domain.Users.TwoFactor;
 using Vaultly.Identity.PublicTypes;
 
 namespace Vaultly.Identity.Application.Tests;
@@ -27,6 +30,30 @@ public sealed class ApiJsonTests
         {
             Assert.That(document.RootElement.GetProperty("status").GetString(), Is.EqualTo(expected));
             Assert.That(document.RootElement.GetProperty("passwordSignIn").GetBoolean(), Is.True);
+        });
+    }
+
+    [Test]
+    public void TwoFactorChallenge_IsWrittenAsTheLoginUiExpects()
+    {
+        using var document = Serialize(new TwoFactorChallengeDto(
+            [TwoFactorMethod.Authenticator, TwoFactorMethod.Email],
+            TwoFactorMethod.Email,
+            TwoFactorMethod.Email,
+            TwoFactorPrompt.CodeSentTo("a***@example.com"),
+            new DateTimeOffset(2025, 1, 1, 12, 1, 0, TimeSpan.Zero),
+            RecoveryCodes: true));
+
+        var root = document.RootElement;
+        Assert.Multiple(() =>
+        {
+            Assert.That(root.GetProperty("methods").EnumerateArray().Select(x => x.GetString()), Is.EqualTo(new[] { "authenticator", "email" }));
+            Assert.That(root.GetProperty("defaultMethod").GetString(), Is.EqualTo("email"));
+            Assert.That(root.GetProperty("activeMethod").GetString(), Is.EqualTo("email"));
+            Assert.That(root.GetProperty("prompt").GetProperty("kind").GetString(), Is.EqualTo("code_sent"));
+            Assert.That(root.GetProperty("prompt").GetProperty("destination").GetString(), Is.EqualTo("a***@example.com"));
+            Assert.That(root.GetProperty("resendAvailableAt").GetDateTimeOffset(), Is.EqualTo(new DateTimeOffset(2025, 1, 1, 12, 1, 0, TimeSpan.Zero)));
+            Assert.That(root.GetProperty("recoveryCodes").GetBoolean(), Is.True);
         });
     }
 

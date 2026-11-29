@@ -132,6 +132,23 @@ describe('LoginPage', () => {
     expect(screen.queryByRole('button', { name: 'Continue with Google' })).not.toBeInTheDocument();
   });
 
+  it('goes on to the two-step verification when the account has it on', async () => {
+    respondWith(authorizationRequest({ passwordSignIn: true, providers: [] }));
+    server.use(
+      http.post('*/api/authorization-requests/:id/password-sign-in', () =>
+        HttpResponse.json({ twoFactorRequired: true }),
+      ),
+    );
+    const { router } = await renderLogin('/login?request=8f1c');
+
+    await userEvent.type(await screen.findByLabelText('Email'), 'ada@example.com');
+    await userEvent.type(screen.getByLabelText('Password'), 'correct horse battery staple');
+    await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+
+    await vi.waitFor(() => expect(router.state.location.href).toBe('/two-factor?request=8f1c'));
+    expect(navigateToUrl).not.toHaveBeenCalled();
+  });
+
   it('explains a wrong email or password without saying which', async () => {
     respondWith(authorizationRequest({ passwordSignIn: true }));
     server.use(

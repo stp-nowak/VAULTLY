@@ -11,6 +11,7 @@ import { signInWithProviderTranslations } from '@/features/sign-in-with-provider
 import { signOutTranslations } from '@/features/sign-out';
 import { switchLanguageTranslations } from '@/features/switch-language';
 import { toggleSignInMethodTranslations } from '@/features/toggle-sign-in-method';
+import { verifyTwoFactorTranslations } from '@/features/verify-two-factor';
 import { adminConsoleTranslations } from '@/pages/admin-console';
 import { adminSignInMethodsTranslations } from '@/pages/admin-sign-in-methods';
 import { adminUsersTranslations } from '@/pages/admin-users';
@@ -22,6 +23,7 @@ import { registerTranslations } from '@/pages/register';
 import { resetPasswordPageTranslations } from '@/pages/reset-password';
 import { routeErrorTranslations } from '@/pages/route-error';
 import { signInErrorTranslations } from '@/pages/sign-in-error';
+import { twoFactorTranslations } from '@/pages/two-factor';
 import { commonTranslations, supportedLanguages, type Language } from '@/shared/i18n';
 import { consoleShellTranslations } from '@/widgets/console-shell';
 
@@ -42,6 +44,7 @@ export const namespaces = {
   'features/sign-out': signOutTranslations,
   'features/switch-language': switchLanguageTranslations,
   'features/toggle-sign-in-method': toggleSignInMethodTranslations,
+  'features/verify-two-factor': verifyTwoFactorTranslations,
   'pages/admin-console': adminConsoleTranslations,
   'pages/admin-sign-in-methods': adminSignInMethodsTranslations,
   'pages/admin-users': adminUsersTranslations,
@@ -53,6 +56,7 @@ export const namespaces = {
   'pages/reset-password': resetPasswordPageTranslations,
   'pages/route-error': routeErrorTranslations,
   'pages/sign-in-error': signInErrorTranslations,
+  'pages/two-factor': twoFactorTranslations,
   'widgets/console-shell': consoleShellTranslations,
 } as const;
 

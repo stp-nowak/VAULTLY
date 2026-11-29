@@ -1,26 +1,34 @@
 import { HttpError } from '@/shared/api';
 
-/** Why a password sign-in, registration or reset was refused, as the Identity API reports it. */
+/** Why a password sign-in, two-factor step, registration or reset was refused, as the Identity API reports it. */
 export type SignInFailure =
   | 'captcha_failed'
+  | 'challenge_expired'
   | 'email_taken'
+  | 'invalid_code'
   | 'invalid_credentials'
   | 'invalid_input'
   | 'rate_limited'
   | 'request_expired'
+  | 'resend_too_soon'
   | 'reset_link_invalid'
   | 'sign_in_method_disabled'
+  | 'two_factor_method_not_enabled'
   | 'unknown'
   | 'weak_password';
 
 const knownFailures: readonly SignInFailure[] = [
   'captcha_failed',
+  'challenge_expired',
   'email_taken',
+  'invalid_code',
   'invalid_credentials',
   'invalid_input',
   'request_expired',
+  'resend_too_soon',
   'reset_link_invalid',
   'sign_in_method_disabled',
+  'two_factor_method_not_enabled',
   'weak_password',
 ];
 

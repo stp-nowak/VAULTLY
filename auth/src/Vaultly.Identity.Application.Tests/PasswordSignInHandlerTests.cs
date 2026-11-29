@@ -16,6 +16,7 @@ using Vaultly.Identity.Application.Features.Passwords.SignInWithPassword;
 using Vaultly.Identity.Application.Features.SignInMethods;
 using Vaultly.Identity.Application.Options;
 using Vaultly.Identity.Application.Security;
+using Vaultly.Identity.Application.SignIn;
 using Vaultly.Identity.Domain.AuthorizationRequests;
 using Vaultly.Identity.Domain.AuthorizationRequests.Clients;
 using Vaultly.Identity.Domain.AuthorizationRequests.Exceptions;
@@ -25,7 +26,9 @@ using Vaultly.Identity.Domain.Sessions;
 using Vaultly.Identity.Domain.SignInMethods;
 using Vaultly.Identity.Domain.SignInThrottles;
 using Vaultly.Identity.Domain.Users;
+using Vaultly.Identity.Domain.Users.ExternalIdentities;
 using Vaultly.Identity.Domain.Users.Passwords;
+using Vaultly.Identity.Domain.Users.TwoFactor;
 using Vaultly.Identity.Infrastructure.Security;
 
 namespace Vaultly.Identity.Application.Tests;
@@ -51,6 +54,7 @@ public sealed class PasswordSignInHandlerTests
     private AuthorizationRequest _request = null!;
     private Session? _startedSession;
     private FakeCaptcha _captcha = null!;
+    private InMemoryTwoFactorChallenges _challenges = null!;
 
     [SetUp]
     public void SetUp()
@@ -70,6 +74,7 @@ public sealed class PasswordSignInHandlerTests
         _sessions.Setup(x => x.Add(It.IsAny<Session>())).Callback<Session>(x => _startedSession = x);
         _startedSession = null;
         _captcha = new FakeCaptcha();
+        _challenges = new InMemoryTwoFactorChallenges();
     }
 
     [Test]
@@ -78,7 +83,7 @@ public sealed class PasswordSignInHandlerTests
         var user = UserWithPassword();
         await FailFromAddress(times: 1);
 
-        var result = await CreateSignInHandler().Handle(SignIn("ada@example.com", GoodPassword), CancellationToken.None);
+        var result = (await CreateSignInHandler().Handle(SignIn("ada@example.com", GoodPassword), CancellationToken.None)).Completed();
 
         Assert.Multiple(() =>
         {
@@ -134,7 +139,7 @@ public sealed class PasswordSignInHandlerTests
         _devices.Add(device);
         await FailFromAddress(times: SignInThrottle.MaxFailures);
 
-        var result = await CreateSignInHandler().Handle(SignIn("ada@example.com", GoodPassword, deviceToken: "my-device"), CancellationToken.None);
+        var result = (await CreateSignInHandler().Handle(SignIn("ada@example.com", GoodPassword, deviceToken: "my-device"), CancellationToken.None)).Completed();
 
         Assert.Multiple(() =>
         {
@@ -283,6 +288,93 @@ public sealed class PasswordSignInHandlerTests
     }
 
     [Test]
+    public async Task SignIn_WithTwoFactorOn_IssuesAChallengeInsteadOfASession()
+    {
+        var user = UserWithPassword();
+        user.EnableTwoFactor(TwoFactorMethod.Email, null, Now);
+        await FailFromAddress(times: 1);
+
+        var result = await CreateSignInHandler().Handle(SignIn("ada@example.com", GoodPassword), CancellationToken.None);
+
+        var required = (TwoFactorRequired)result;
+        var challenge = _challenges.Items.Single();
+        Assert.Multiple(() =>
+        {
+            Assert.That(required.AuthorizationRequestId, Is.EqualTo(_request.Id.Value));
+            Assert.That(required.ExpiresAt, Is.EqualTo(Now.AddMinutes(10)));
+            Assert.That(challenge.TokenHash, Is.EqualTo(new TokenHash($"hash:{required.ChallengeToken}")));
+            Assert.That(challenge.UserId, Is.EqualTo(user.Id));
+            Assert.That(challenge.AuthMethod, Is.EqualTo(new AuthMethod("password")));
+            Assert.That(_startedSession, Is.Null);
+            Assert.That(_request.IsCompleted, Is.False);
+            Assert.That(_throttles.Items, Is.Empty);
+        });
+    }
+
+    [Test]
+    public async Task SignIn_WithTwoFactorOn_KeepsAnAlmostExpiredSignInOpenForTheSecondStep()
+    {
+        var user = UserWithPassword();
+        user.EnableTwoFactor(TwoFactorMethod.Email, null, Now);
+        var late = new FixedTime(Now.AddMinutes(9));
+
+        await new SignInWithPasswordHandler(_requests.Object, _users.Object, _devices, _throttles, _settings.Object, _unitOfWork.Object, Hasher,
+                TokenHasher(), Gate(), late, Logger())
+            .Handle(SignIn("ada@example.com", GoodPassword), CancellationToken.None);
+
+        Assert.That(_request.ExpiresAt, Is.EqualTo(Now.AddMinutes(19)));
+    }
+
+    [Test]
+    public async Task SignIn_WithTwoFactorOnFromATrustedBrowser_SkipsTheSecondStep()
+    {
+        var user = UserWithPassword();
+        user.EnableTwoFactor(TwoFactorMethod.Email, null, Now);
+        var device = KnownDevice.Register(user.Id, new TokenHash("hash:my-device"), Now.AddDays(-30));
+        device.TrustForTwoFactor(Now.AddDays(1));
+        _devices.Add(device);
+
+        var result = (await CreateSignInHandler().Handle(SignIn("ada@example.com", GoodPassword, deviceToken: "my-device"), CancellationToken.None)).Completed();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.RedirectUrl, Does.StartWith(Callback));
+            Assert.That(_startedSession!.SecondFactorVerified, Is.False);
+            Assert.That(_challenges.Items, Is.Empty);
+        });
+    }
+
+    [Test]
+    public async Task ProviderSignIn_WithTwoFactorOn_IssuesAChallenge()
+    {
+        var user = User.Create(new EmailAddress("ada@example.com"), new PersonName("Ada"), emailVerified: true, Now);
+        user.LinkExternalIdentity(new ProviderId("google"), new ProviderUserId("google-subject"), user.Email, user.Name, Now);
+        user.EnableTwoFactor(TwoFactorMethod.Email, null, Now);
+        _users.Setup(x => x.GetByExternalIdentityAsync(new ProviderId("google"), new ProviderUserId("google-subject"), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(user);
+        var oauthState = OAuthState.Create(new OAuthStateValue("state"), new CodeVerifier("verifier"), new Nonce("nonce"), Now.AddMinutes(5), _request.Id);
+        var oauthStates = new Mock<IOAuthStateRepository>();
+        oauthStates.Setup(x => x.GetByStateAsync(new OAuthStateValue("state"), It.IsAny<CancellationToken>())).ReturnsAsync(oauthState);
+        var google = new Mock<IExternalOAuthProvider>();
+        google.SetupGet(x => x.Id).Returns(new ProviderId("google"));
+        google.SetupGet(x => x.IsConfigured).Returns(true);
+        google.Setup(x => x.ExchangeCodeAsync("code", "verifier", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ExternalIdentityInfo("google-subject", "ada@example.com", true, "Ada", "nonce"));
+
+        var result = await new HandleOAuthCallbackHandler(
+                oauthStates.Object, _requests.Object, _users.Object, _sessions.Object, _unitOfWork.Object, [google.Object],
+                _settings.Object, Gate(), Clock(), Logger())
+            .Handle(new HandleOAuthCallbackCommand("google", "code", "state", null, null), CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result, Is.InstanceOf<TwoFactorRequired>());
+            Assert.That(_challenges.Items.Single().AuthMethod, Is.EqualTo(new AuthMethod("google")));
+            Assert.That(_startedSession, Is.Null);
+        });
+    }
+
+    [Test]
     public async Task ProviderSignIn_ToAnUnverifiedPasswordAccount_RemovesThePasswordAndEndsItsSessions()
     {
         var squatter = User.RegisterWithPassword(new EmailAddress("ada@example.com"), new PersonName("Not Ada"), Hasher.Hash(new Password(GoodPassword)), Now);
@@ -300,7 +392,7 @@ public sealed class PasswordSignInHandlerTests
 
         await new HandleOAuthCallbackHandler(
             oauthStates.Object, _requests.Object, _users.Object, _sessions.Object, _unitOfWork.Object, [google.Object],
-            _settings.Object, _tokenGenerator.Object, TokenHasher(), Clock(), Options(), Logger())
+            _settings.Object, Gate(), Clock(), Logger())
             .Handle(new HandleOAuthCallbackCommand("google", "code", "state", null, null), CancellationToken.None);
 
         Assert.Multiple(() =>
@@ -369,12 +461,14 @@ public sealed class PasswordSignInHandlerTests
     private RegisterWithPasswordCommand Register(string name, string email) => new(_request.Id.Value, name, email, GoodPassword, "captcha-token", null, "203.0.113.7");
 
     private SignInWithPasswordHandler CreateSignInHandler()
-        => new(_requests.Object, _users.Object, _sessions.Object, _devices, _throttles, _settings.Object, _unitOfWork.Object, Hasher,
-            _tokenGenerator.Object, TokenHasher(), Clock(), Options(), Logger());
+        => new(_requests.Object, _users.Object, _devices, _throttles, _settings.Object, _unitOfWork.Object, Hasher,
+            TokenHasher(), Gate(), Clock(), Logger());
 
     private RegisterWithPasswordHandler CreateRegisterHandler()
-        => new(_requests.Object, _users.Object, _sessions.Object, _devices, _settings.Object, _unitOfWork.Object, _captcha, Hasher,
-            _tokenGenerator.Object, TokenHasher(), Clock(), Options(), Logger());
+        => new(_requests.Object, _users.Object, _settings.Object, _unitOfWork.Object, _captcha, Hasher, Gate(), Clock(), Logger());
+
+    private SignInGate Gate()
+        => SignInTestKit.Gate(_sessions.Object, _tokenGenerator.Object, TokenHasher(), Options(), _devices, _challenges);
 
     private static IOptions<IdentityOptions> Options()
         => Microsoft.Extensions.Options.Options.Create(new IdentityOptions { AuthCodeTtlMinutes = 2, SsoSessionTtlHours = 12 });

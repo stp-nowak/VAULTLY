@@ -216,15 +216,13 @@ public sealed class IdentityUseCaseHandlerTests
             _unitOfWork.Object,
             [new TestProvider("google", "Google", true, new ExternalIdentityInfo("subject-1", "user@example.com", true, "Test User", "expected-nonce"))],
             new Mock<ISignInSettingsRepository>().Object,
-            _tokenGenerator.Object,
-            _tokenHasher.Object,
+            SignInTestKit.Gate(_sessions.Object, _tokenGenerator.Object, _tokenHasher.Object, _options),
             Clock(),
-            _options,
             Logger());
 
-        var result = await handler.Handle(
+        var result = (await handler.Handle(
             new HandleOAuthCallbackCommand("google", "provider-code", "provider-state", "unit-test", "127.0.0.1"),
-            CancellationToken.None);
+            CancellationToken.None)).Completed();
 
         Assert.Multiple(() =>
         {

@@ -9,4 +9,6 @@ public interface IKnownDeviceRepository
 
     /// <summary>The user's known device with this device cookie, if the browser was registered for that user.</summary>
     Task<KnownDevice?> GetAsync(UserId userId, TokenHash tokenHash, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<KnownDevice>> GetAllForUserAsync(UserId userId, CancellationToken cancellationToken);
 }

@@ -28,6 +28,9 @@ public sealed class Session : AggregateRoot
     public UserAgent? UserAgent { get; private set; }
     public IpAddress? IpAddress { get; private set; }
     public AuthMethod AuthMethod { get; private set; } = null!;
+
+    /// <summary>Whether the user also passed a two-factor step when this session started.</summary>
+    public bool SecondFactorVerified { get; private set; }
     public bool IsRevoked { get; private set; }
     public DateTimeOffset? RevokedAt { get; private set; }
 
@@ -53,7 +56,8 @@ public sealed class Session : AggregateRoot
         IpAddress? ipAddress,
         TokenHash ssoTokenHash,
         DateTimeOffset now,
-        DateTimeOffset ssoExpiresAt)
+        DateTimeOffset ssoExpiresAt,
+        bool secondFactorVerified = false)
     {
         if (ssoExpiresAt <= now)
         {
@@ -69,6 +73,7 @@ public sealed class Session : AggregateRoot
             UserAgent = userAgent,
             IpAddress = ipAddress,
             AuthMethod = authMethod,
+            SecondFactorVerified = secondFactorVerified,
             IsRevoked = false,
             SsoTokenHash = ssoTokenHash,
             SsoExpiresAt = ssoExpiresAt

@@ -109,6 +109,19 @@ public sealed class AuthorizationRequest : AggregateRoot
     }
 
     /// <summary>
+    /// Keeps a pending request open at least until <paramref name="until"/>, so a user who passed the first sign-in
+    /// step has the whole time of the two-factor step.
+    /// </summary>
+    public void KeepOpenUntil(DateTimeOffset until, DateTimeOffset now)
+    {
+        EnsurePending(now);
+        if (until > ExpiresAt)
+        {
+            ExpiresAt = until;
+        }
+    }
+
+    /// <summary>
     /// Marks the request as completed once the user has signed in; a request can be completed only once.
     /// </summary>
     public void Complete(DateTimeOffset now)

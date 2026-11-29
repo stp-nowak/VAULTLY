@@ -1,0 +1,25 @@
+export const en = {
+  back: 'Back',
+  chooseHeading: 'Choose how to verify',
+  codeLabel: 'Code',
+  differentMethod: 'Use a different method',
+  errors: {
+    expired: 'This sign-in expired or had too many wrong codes. Sign in again.',
+    invalidCode: "That code didn't work. Try again.",
+    methodUnavailable: 'This method is no longer available. Choose another one.',
+    resendTooSoon: 'Wait a moment before asking for a new code.',
+    unknown: "We couldn't check the code. Please try again.",
+  },
+  formLabel: 'Two-step verification',
+  prompts: {
+    codeSent: 'We sent a code to {{destination}}.',
+    enterGeneratedCode: 'Enter the 6-digit code from {{source}}.',
+    recoveryCode: 'Enter one of your recovery codes.',
+  },
+  recoveryCode: 'Recovery code',
+  resend: 'Resend code',
+  resendIn: 'Resend code in {{time}}',
+  trustDevice: 'Trust this device for 30 days',
+  verify: 'Verify',
+  verifying: 'Verifying…',
+} as const;

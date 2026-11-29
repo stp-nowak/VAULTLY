@@ -35,6 +35,12 @@ public sealed class IdentityOptions
     /// <summary>How long an emailed password reset link stays valid.</summary>
     public int PasswordResetTtlMinutes { get; set; } = 30;
 
+    /// <summary>How long a user has for the two-factor step of a sign-in.</summary>
+    public int TwoFactorChallengeTtlMinutes { get; set; } = 10;
+
+    /// <summary>How long a browser the user trusts skips the two-factor step.</summary>
+    public int TwoFactorTrustDays { get; set; } = 30;
+
     /// <summary>The first admin, set up at startup while the service has no admin at all.</summary>
     public BootstrapAdminOptions BootstrapAdmin { get; set; } = new();
 
@@ -55,6 +61,10 @@ public sealed class IdentityOptions
     }
 
     /// <summary>The login UI page where the recipient of a reset link they did not ask for cancels it.</summary>
+    /// <summary>The login UI page of the two-factor step of a sign-in.</summary>
+    public string ResolveTwoFactorUrl(Guid authorizationRequestId)
+        => $"{ResolveLoginUiBaseUrl()}/two-factor?request={authorizationRequestId}";
+
     public Uri ResolvePasswordResetCancelUrl(string token)
         => new($"{ResolveLoginUiBaseUrl()}/cancel-password-reset?token={Uri.EscapeDataString(token)}");
 }

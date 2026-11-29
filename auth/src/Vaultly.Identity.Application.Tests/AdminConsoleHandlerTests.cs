@@ -125,15 +125,13 @@ public sealed class AdminConsoleHandlerTests
             _unitOfWork.Object,
             [new TestProvider(new ExternalIdentityInfo("subject-1", "admin@example.com", true, "Admin", "nonce"))],
             new Mock<ISignInSettingsRepository>().Object,
-            tokenGenerator.Object,
-            _tokenHasher.Object,
+            SignInTestKit.Gate(_sessions.Object, tokenGenerator.Object, _tokenHasher.Object, Microsoft.Extensions.Options.Options.Create(_identityOptions)),
             Clock(),
-            Microsoft.Extensions.Options.Options.Create(_identityOptions),
             Logger());
 
-        var result = await handler.Handle(
+        var result = (await handler.Handle(
             new HandleOAuthCallbackCommand("google", "code", "provider-state", null, null),
-            CancellationToken.None);
+            CancellationToken.None)).Completed();
 
         Assert.Multiple(() =>
         {

@@ -14,6 +14,7 @@
 |---|---|---|
 | `/login?request=<id>` | `pages/login` | Loads the authorization request; `pending` → "Sign in to {clientName}" + one "Continue with {name}" button per provider (full-page navigation to `startUrl`). Missing `request`, 404, `expired` or `completed` → "This sign-in link is no longer valid…". Loading → "Loading…"; network/5xx → "We couldn't load the sign-in page…". |
 | `/register?request=<id>` | `pages/register` | "Create your {clientName} account": name, email and password plus a Cloudflare Turnstile check (`features/register-with-password`, `TurnstileWidget`; "Create account" stays disabled until it is solved and the check resets after every failed attempt), link back to sign-in. Notices as on `/login`; password sign-in switched off → "not available". |
+| `/two-factor?request=<id>` | `pages/two-factor` | "Two-step verification" after the password form (`twoFactorRequired`) or a provider callback: opens the challenge once (`POST …/two-factor`; a trusted browser leaves for the app right away), then `features/verify-two-factor`: the default method's code ("Enter the 6-digit code from your authenticator app." / "We sent a code to a***@…" with a resend countdown), "Trust this device for 30 days", "Use a different method" (other methods, recovery code; only when there is something to switch to). Expired or locked → "Sign in again" + back to `/login`. Screens follow the prompt `kind`, never the method; method names come from `domain/authorization-request` `twoFactorMethods.<method>`. |
 | `/forgot-password?request=<id>` | `pages/forgot-password` | "Forgot your password?": email form (`features/request-password-reset`); afterwards always "If an account with that email exists, we've sent it a link…" (never reveals whether it exists). "Back to sign in" when there is a `request`. Linked from `/login` below the password form. |
 | `/reset-password?token=<t>&request=<id>` | `pages/reset-password` | Lands from the reset email: new password form (`features/reset-password`), then "Your password was changed…" + "Sign in" (`/login?request=<id>`) or "Go back to the app and sign in." No `token` → "not valid" + link to ask again. |
 | `/cancel-password-reset?token=<t>` | `pages/cancel-password-reset` | "Didn't ask to reset your password?" + button (`features/cancel-password-reset`); cancels only on the button press (mail scanners open links). |
@@ -48,6 +49,13 @@ ids such as `8e10` into numbers.
   navigates there). Errors `{ error }` are mapped to messages per feature (`signInFailureOf`); a failed sign-in never
   says whether the account exists.
 - `startUrl` must be a same-origin path (`/…`); anything else is rejected by the parser.
+- Two-step verification (`domain/authorization-request/api/twoFactorApi.ts`, parsers drop methods this UI does not
+  know): `POST …/password-sign-in` may answer `{ "twoFactorRequired": true }` (the form goes to `/two-factor`);
+  `POST /api/authorization-requests/{id}/two-factor` → `{ redirectUrl }` or `{ methods, defaultMethod, activeMethod,
+  prompt: { kind: "enter_generated_code" } | { kind: "code_sent", destination }, resendAvailableAt, recoveryCodes }`;
+  `…/methods/{method}`, `…/methods/{method}/resend` → the same challenge; `…/verify`, `…/recovery-code`
+  `{ code, trustDevice }` → `{ redirectUrl }`. Errors `invalid_code`, `challenge_expired`, `resend_too_soon`,
+  `two_factor_method_not_enabled`, `request_expired`. Adding a method here: the `TwoFactorMethod` union, its texts.
 - Password reset: `POST /api/password-reset/requests` `{ email, request? }` → 202 (same for unknown emails);
   `POST /api/password-reset` `{ token, password }` → 204, errors `reset_link_invalid`, `weak_password`,
   `sign_in_method_disabled`; `POST /api/password-reset/cancellation` `{ token }` → 204. The token stays in the page URL (so a
@@ -100,6 +108,7 @@ Admin console (`X-CSRF: 1` required; 401 = no SSO session, 403 = not an admin):
   - `features/toggle-sign-in-method` — the sign-in method switch.
   - `features/sign-in-with-provider` — the provider buttons (user action).
   - `features/sign-in-with-password`, `features/register-with-password` — the email and password forms.
+  - `features/verify-two-factor` — the code form of two-step verification, method choice and recovery codes.
   - `features/request-password-reset`, `features/reset-password`, `features/cancel-password-reset` — the password
     reset forms. Password length limits: `minPasswordLength`/`maxPasswordLength` in `shared/lib`.
   - `features/assign-user-role` — the role select; writes are mutations in `features/*/api`.

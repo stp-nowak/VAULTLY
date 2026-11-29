@@ -14,6 +14,11 @@ public static class IdentityClaims
     public const string Name = "name";
     public const string Role = "role";
 
+    /// <summary>
+    /// Extra <see cref="AuthMethod"/> value (RFC 8176) of a session whose sign-in also passed a two-factor step.
+    /// </summary>
+    public const string MultiFactorAuthMethod = "mfa";
+
     /// <summary>The <see cref="Role"/> claim value: the member name in <c>snake_case</c> (<c>admin</c>).</summary>
     public static string ValueOf(UserRole role) => JsonNamingPolicy.SnakeCaseLower.ConvertName(role.ToString());
 

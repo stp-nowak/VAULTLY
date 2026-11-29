@@ -21,6 +21,7 @@ using Vaultly.Identity.Application.Features.Sessions.RefreshSession;
 using Vaultly.Identity.Application.Features.Sessions.RevokeToken;
 using Vaultly.Identity.Application.Models;
 using Vaultly.Identity.Application.Options;
+using Vaultly.Identity.Application.SignIn;
 using Vaultly.Identity.Domain.AuthorizationRequests.Exceptions;
 
 namespace Vaultly.Identity.Api.Endpoints;
@@ -130,14 +131,24 @@ public static class OAuthEndpoints
                     context.Connection.RemoteIpAddress?.ToString()),
                 context.RequestAborted);
 
-            SsoCookie.Set(context.Response, result.SsoToken, result.SsoExpiresAt);
-            return Results.Redirect(result.RedirectUrl);
+            return result switch
+            {
+                TwoFactorRequired challenge => TwoFactorPage(context.Response, challenge, options.Value),
+                SignInCompleted { Result: var completed } => Results.Redirect(SignedIn.Write(context.Response, completed)),
+                _ => throw new InvalidOperationException("Unknown sign-in result."),
+            };
         }
         catch (Exception ex) when (ex is DomainException or InvalidOperationException or HttpRequestException)
         {
             Logger(loggerFactory).LogWarning(ex, "{Provider} callback failed", provider);
             return LoginUiError(options, ToUiErrorCode(ex));
         }
+    }
+
+    private static IResult TwoFactorPage(HttpResponse response, TwoFactorRequired challenge, IdentityOptions options)
+    {
+        TwoFactorChallengeCookie.Set(response, challenge.ChallengeToken, challenge.ExpiresAt);
+        return Results.Redirect(options.ResolveTwoFactorUrl(challenge.AuthorizationRequestId));
     }
 
     internal static async Task<IResult> TokenAsync(HttpContext context, ISender sender)
