@@ -35,7 +35,7 @@ public sealed class TwoFactorSignInHandlerTests
 {
     private const string Callback = "https://app.test/api/auth/callback";
     private const string ChallengeToken = "challenge-token";
-    private const string AppCode = "246810";
+    private const string AppCode = FakeAppProvider.Code;
     private static readonly DateTimeOffset Now = new(2025, 1, 1, 12, 0, 0, TimeSpan.Zero);
 
     private Mock<IAuthorizationRequestRepository> _requests = null!;
@@ -336,28 +336,4 @@ public sealed class TwoFactorSignInHandlerTests
         hasher.Setup(x => x.HashToken(It.IsAny<string>())).Returns<string>(value => $"hash:{value}");
         return hasher.Object;
     }
-
-    /// <summary>Accepts <see cref="AppCode"/> and marks the credential state as used, like an authenticator would.</summary>
-    private sealed class FakeAppProvider : ITwoFactorMethodProvider
-    {
-        public TwoFactorMethod Method => TwoFactorMethod.Authenticator;
-
-        public bool IssuesRecoveryCodes => true;
-
-        public Task<TwoFactorStep> StartChallengeAsync(User user, TwoFactorCredential credential, CancellationToken cancellationToken)
-            => Task.FromResult(new TwoFactorStep(null, TwoFactorPrompt.EnterGeneratedCode, null));
-
-        public TwoFactorPrompt Describe(User user) => TwoFactorPrompt.EnterGeneratedCode;
-
-        public TwoFactorCheck Check(ProtectedState? credentialState, ProtectedState? stepState, string code, DateTimeOffset now)
-            => code == AppCode ? TwoFactorCheck.Passed(new ProtectedState($"{credentialState!.Value}:used")) : TwoFactorCheck.Failed;
-    }
-}
-
-internal sealed class PlainSecretProtector : ISecretProtector
-{
-    public ProtectedState Protect(string secret) => new($"protected:{secret}");
-
-    public string? Unprotect(ProtectedState state)
-        => state.Value.StartsWith("protected:", StringComparison.Ordinal) ? state.Value["protected:".Length..] : null;
 }

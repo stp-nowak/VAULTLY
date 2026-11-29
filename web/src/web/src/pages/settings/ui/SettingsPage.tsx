@@ -2,6 +2,7 @@ import { Eyebrow } from '@vaultly/ui';
 import { useTranslation } from 'react-i18next';
 
 import { SessionSummary } from '@/domain/identity';
+import { TwoFactorCard } from '@/features/manage-two-factor';
 
 export function SettingsPage() {
   const { t } = useTranslation('pages/settings');
@@ -14,6 +15,7 @@ export function SettingsPage() {
         <p className="text-muted">{t('intro')}</p>
       </header>
 
+      <TwoFactorCard />
       <SessionSummary />
     </div>
   );

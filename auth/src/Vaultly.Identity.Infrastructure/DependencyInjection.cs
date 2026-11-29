@@ -10,6 +10,7 @@ using Vaultly.Identity.Application.Features.Authorization.GetAuthorizationReques
 using Vaultly.Identity.Application.Features.ExternalLogin;
 using Vaultly.Identity.Application.Features.Sessions.GetSessions;
 using Vaultly.Identity.Application.Features.SignInMethods;
+using Vaultly.Identity.Application.Features.TwoFactorSettings.GetTwoFactorStatus;
 using Vaultly.Identity.Application.Features.Users;
 using Vaultly.Identity.Application.Security;
 using Vaultly.Identity.Application.TwoFactor;
@@ -21,6 +22,8 @@ using Vaultly.Identity.Domain.Sessions;
 using Vaultly.Identity.Domain.SignInMethods;
 using Vaultly.Identity.Domain.SignInThrottles;
 using Vaultly.Identity.Domain.TwoFactorChallenges;
+using Vaultly.Identity.Domain.TwoFactorConfirmations;
+using Vaultly.Identity.Domain.TwoFactorSetups;
 using Vaultly.Identity.Domain.Users;
 using Vaultly.Identity.Infrastructure.AuthorizationRequests;
 using Vaultly.Identity.Infrastructure.Captcha;
@@ -36,6 +39,8 @@ using Vaultly.Identity.Infrastructure.SignInMethods;
 using Vaultly.Identity.Infrastructure.SignInThrottles;
 using Vaultly.Identity.Infrastructure.TwoFactor;
 using Vaultly.Identity.Infrastructure.TwoFactorChallenges;
+using Vaultly.Identity.Infrastructure.TwoFactorConfirmations;
+using Vaultly.Identity.Infrastructure.TwoFactorSetups;
 using Vaultly.Identity.Infrastructure.Users;
 
 namespace Vaultly.Identity.Infrastructure;
@@ -61,6 +66,8 @@ public static class DependencyInjection
         services.AddScoped<IKnownDeviceRepository, KnownDeviceRepository>();
         services.AddScoped<ISignInThrottleRepository, SignInThrottleRepository>();
         services.AddScoped<ITwoFactorChallengeRepository, TwoFactorChallengeRepository>();
+        services.AddScoped<ITwoFactorSetupRepository, TwoFactorSetupRepository>();
+        services.AddScoped<ITwoFactorConfirmationRepository, TwoFactorConfirmationRepository>();
         services.AddScoped<ISessionRepository, SessionRepository>();
         services.AddScoped<IAuthorizationRequestRepository, AuthorizationRequestRepository>();
         services.AddScoped<ISignInSettingsRepository, SignInSettingsRepository>();
@@ -71,6 +78,7 @@ public static class DependencyInjection
         services.AddScoped<IAuthorizationRequestReadService, AuthorizationRequestReadService>();
         services.AddScoped<IUserReadService, UserReadService>();
         services.AddScoped<ISignInSettingsReadService, SignInSettingsReadService>();
+        services.AddScoped<ITwoFactorStatusReadService, TwoFactorStatusReadService>();
 
         services.AddScoped<IExternalOAuthProvider, GoogleOAuthClient>();
 

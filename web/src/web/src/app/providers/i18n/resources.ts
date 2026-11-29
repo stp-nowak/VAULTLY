@@ -8,6 +8,7 @@ import { openAccountTranslations } from '@/features/account/open';
 import { renameAccountTranslations } from '@/features/account/rename';
 import { loginTranslations } from '@/features/login';
 import { logoutTranslations } from '@/features/logout';
+import { manageTwoFactorTranslations } from '@/features/manage-two-factor';
 import { switchLanguageTranslations } from '@/features/switch-language';
 import { changeTransactionTranslations } from '@/features/transaction/change';
 import { deleteTransactionTranslations } from '@/features/transaction/delete';
@@ -37,6 +38,7 @@ export const namespaces = {
   'features/account/rename': renameAccountTranslations,
   'features/login': loginTranslations,
   'features/logout': logoutTranslations,
+  'features/manage-two-factor': manageTwoFactorTranslations,
   'features/switch-language': switchLanguageTranslations,
   'features/transaction/change': changeTransactionTranslations,
   'features/transaction/delete': deleteTransactionTranslations,

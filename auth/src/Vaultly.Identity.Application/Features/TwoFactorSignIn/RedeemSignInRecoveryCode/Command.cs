@@ -1,5 +1,6 @@
 using Vaultly.Core.Messaging;
 using Vaultly.Identity.Application.Models;
+using Vaultly.Identity.Application.TwoFactor;
 
 namespace Vaultly.Identity.Application.Features.TwoFactorSignIn.RedeemSignInRecoveryCode;
 

@@ -18,8 +18,9 @@ Client-facing flow: `./docs/auth-flow.md`. Login UI guidance: `./web/AGENTS.md`.
   - the `Vaultly.Identity.PublicTypes` project: token claim names (`IdentityClaims`) and `UserRole`, referenced by
     the gateway and `./core`. The domain uses the same `UserRole`, so there is one enum. A change here (e.g. a new
     role) changes every consumer: build and test them in the same change,
-  - the `Vaultly.Identity.ApiContracts` project: request/response models of `/token`, `/revoke` and `/sessions`
-    (`TokenRequestFields`, `GrantType`, `TokenResponse`, `SessionsResponse`, …) for API clients such as the web API.
+  - the `Vaultly.Identity.ApiContracts` project: request/response models of `/token`, `/revoke`, `/sessions` and
+    `/account/two-factor` (`TokenRequestFields`, `GrantType`, `TokenResponse`, `SessionsResponse`,
+    `TwoFactorStatusResponse`, …) for API clients such as the web API.
     The endpoints serialize these very types, so a change here is a change of the API. `PublicTypes` holds shared
     types, not HTTP payloads,
   - both reference no other project, so other services can depend on them without ever creating a cycle,
@@ -60,6 +61,8 @@ Client-facing flow: `./docs/auth-flow.md`. Login UI guidance: `./web/AGENTS.md`.
 | `POST /revoke` | RFC 7009 refresh-token revocation (ends the session) |
 | `GET /logout` | Ends the SSO session; redirects to a registered `post_logout_redirect_uri` or the UI `/logged-out` |
 | `GET/DELETE /sessions` | User's sessions (bearer access token) |
+| `GET /account/two-factor`, `POST …/methods/{method}/setup` (`…/setup/restart`), `…/methods/{method}/confirm`, `PUT …/default` | Two-step verification settings (bearer): status (`availableMethods`, `enabledMethods`, `defaultMethod`, `recoveryCodesLeft`, `canReplaceRecoveryCodes`); turning a method on (prompt, then `{ code }` → `{ recoveryCodes }` once); the default method. Payloads are `ApiContracts` types; refusals `{ error }` (400): `invalid_code`, `expired`, `too_many_attempts`, `resend_too_soon`, `method_not_enabled`, `method_already_enabled`, `invalid_input` |
+| `POST /account/two-factor/confirmation`, `…/confirmation/methods/{method}` (`…/resend`), `POST …/methods/{method}/disable`, `POST …/recovery-codes` | Confirming a change with a code of the session's `TwoFactorConfirmation` (`{ code, isRecoveryCode }`): turning a method off (forgets trusted browsers) and new recovery codes (`{ codes }`, shown once) |
 | `GET /api/admin/sign-in` | Admin console sign-in (navigation): straight to the console with an active SSO session, otherwise via the login UI |
 | `GET /api/admin/me`, `GET /api/admin/users?search&page&pageSize`, `PUT /api/admin/users/{id}/role` | Admin console API: `vaultly_sso` cookie + `X-CSRF: 1`; 401 without a session, 403 without the admin role, 409 `last_admin` |
 | `GET /api/admin/sign-in-settings`, `PUT /api/admin/sign-in-settings/methods/{method}` | Sign-in methods with `isConfigured` / `isEnabled`; switching one on or off (`{ "enabled": bool }`), 409 `last_sign_in_method` |
@@ -102,7 +105,7 @@ service that sends over SMTP (`Smtp:*`, empty host = not sent, logged), so reque
 The service sends its own security emails; app notifications belong in a separate notifications service fed by
 integration events, never reset links (secrets do not travel over the bus).
 
-Two-step verification is opt-in per user (settings come with the web app). Every first step (password, provider)
+Two-step verification is opt-in per user, set up in the web app's Settings (`Features/TwoFactorSettings`). Every first step (password, provider)
 goes through `SignInGate` (`Application/SignIn`): without two-factor methods, or from a browser the user trusts
 (`KnownDevice.TwoFactorTrustedUntil`, `Identity:TwoFactorTrustDays`), it finishes the sign-in; otherwise it issues a
 `TwoFactorChallenge` (own table, hash of the `vaultly_2fa` token, `Identity:TwoFactorChallengeTtlMinutes`, locked after
@@ -111,7 +114,10 @@ goes through `SignInGate` (`Application/SignIn`): without two-factor methods, or
 `AuthenticatorProvider` in Infrastructure), registered with `AddTwoFactorMethod<T>()`. Nothing else may switch on the
 method: steps are described by a generic `TwoFactorPrompt` kind and method data is provider state encrypted with
 Data Protection (`ISecretProtector`, key ring in the `DataProtectionKeys` table). Recovery codes (from methods with
-`IssuesRecoveryCodes`) are stored hashed. Sessions that passed the step get `amr` `mfa`. A password reset forgets
+`IssuesRecoveryCodes`) are stored hashed. Turning a method on goes through a `TwoFactorSetup` (the provider's
+`StartSetupAsync`/`CheckSetup`; the code proves the method works); turning one off and new recovery codes need a
+code in a `TwoFactorConfirmation` of the caller's session (locked after 5 wrong codes, which blocks new ones in that
+session until it expires). Sessions that passed the step get `amr` `mfa`. A password reset forgets
 every trusted browser of the account.
 
 Registration is guarded by Cloudflare Turnstile: `ICaptchaVerifier` (Application port) is implemented by
@@ -142,6 +148,8 @@ auth/
     │   ├── KnownDevices/                   #   KnownDevice (browser that signed in with the password, cookie hash,
     │   │                                   #   trusted to skip two-step verification until)
     │   ├── TwoFactorChallenges/            #   TwoFactorChallenge (second step of one sign-in, steps per method)
+    │   ├── TwoFactorSetups/                #   TwoFactorSetup (a method being turned on)
+    │   ├── TwoFactorConfirmations/         #   TwoFactorConfirmation (code confirming a settings change)
     │   ├── SignInThrottles/                #   SignInThrottle, SignInSource (wrong passwords per account and source)
     │   └── InvalidValueException.cs        #   the only domain-wide type
     ├── Vaultly.Identity.Application/       # CQRS
@@ -152,7 +160,10 @@ auth/
     │   │                                   #     ResetPassword, CancelPasswordReset; Sessions: GetSessions,
     │   │                                   #     RefreshSession, RevokeSession, RevokeToken, EndSession; Users: GetUsers,
     │   │                                   #     GetConsoleUser, AssignUserRole, EnsureBootstrapAdmin; SignInMethods:
-    │   │                                   #     GetSignInSettings, SetSignInMethodEnabled
+    │   │                                   #     GetSignInSettings, SetSignInMethodEnabled; TwoFactorSignIn: the
+    │   │                                   #     sign-in step; TwoFactorSettings: GetTwoFactorStatus,
+    │   │                                   #     StartTwoFactorSetup, ConfirmTwoFactorSetup, ChooseDefaultTwoFactorMethod,
+    │   │                                   #     StartTwoFactorConfirmation, DisableTwoFactorMethod, ReplaceRecoveryCodes
     │   │                                   #   Read ports sit with their queries: Features/Users/IUserReadService,
     │   │                                   #   Features/Sessions/GetSessions/ISessionReadService, …;
     │   │                                   #   Features/ExternalLogin/IExternalOAuthProvider
@@ -172,7 +183,8 @@ auth/
     │                                       #   passwords); Persistence/ (DbContext, migrations)
     ├── Vaultly.Identity.Api/               # Minimal API → ISender; Program.cs is only the composition root
     │   ├── Endpoints/                      #   one static class per area with Map<Area>Endpoints (OAuth, Password,
-    │   │                                   #   TwoFactorSignIn, Admin, Session, Discovery); IdentityEndpoints maps them all
+    │   │                                   #   TwoFactorSignIn, TwoFactorSettings, Admin, Session, Discovery);
+    │   │                                   #   IdentityEndpoints maps them all
     │   ├── Contracts/                      #   wire-only types of the login UI API: ApiError, SignInErrorCode
     │   ├── Http/                           #   HTTP plumbing: ApiJson, CsrfHeaderFilter, SsoCookie, claims, EndpointErrorHandler
     │   └── Configuration/                  #   .env loading, JWT signing key

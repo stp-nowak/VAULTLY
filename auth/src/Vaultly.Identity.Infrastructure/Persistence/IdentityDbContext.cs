@@ -12,6 +12,8 @@ using Vaultly.Identity.Domain.Sessions.RefreshTokens;
 using Vaultly.Identity.Domain.SignInMethods;
 using Vaultly.Identity.Domain.SignInThrottles;
 using Vaultly.Identity.Domain.TwoFactorChallenges;
+using Vaultly.Identity.Domain.TwoFactorConfirmations;
+using Vaultly.Identity.Domain.TwoFactorSetups;
 using Vaultly.Identity.Domain.Users;
 using Vaultly.Identity.Domain.Users.ExternalIdentities;
 
@@ -35,6 +37,8 @@ public sealed class IdentityDbContext : DbContext, IDataProtectionKeyContext
     public DbSet<KnownDevice> KnownDevices => Set<KnownDevice>();
     public DbSet<SignInThrottle> SignInThrottles => Set<SignInThrottle>();
     public DbSet<TwoFactorChallenge> TwoFactorChallenges => Set<TwoFactorChallenge>();
+    public DbSet<TwoFactorSetup> TwoFactorSetups => Set<TwoFactorSetup>();
+    public DbSet<TwoFactorConfirmation> TwoFactorConfirmations => Set<TwoFactorConfirmation>();
 
     /// <summary>Data Protection key ring, which encrypts two-factor secrets; never expose or log it.</summary>
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();

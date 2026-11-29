@@ -1,3 +1,5 @@
+using Vaultly.Identity.ApiContracts;
+
 namespace Vaultly.Web.Api.Features.Auth.IdentityService;
 
 /// <summary>
@@ -24,3 +26,10 @@ public sealed class IdentityServiceException(int statusCode, string message) : E
     /// <summary>HTTP status code returned by the Identity service.</summary>
     public int StatusCode { get; } = statusCode;
 }
+
+/// <summary>
+/// The answer of a two-step verification settings call: its <see cref="Value"/>, or the <see cref="Error"/> the
+/// Identity service refused it with.
+/// </summary>
+public sealed record TwoFactorSettingsResult<T>(T? Value, TwoFactorSettingsError? Error)
+    where T : class;

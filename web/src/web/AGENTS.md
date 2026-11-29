@@ -89,7 +89,7 @@ Layers, highest to lowest: `app → pages → widgets → features → domain �
 - Screens: `/app` overview (net worth and accounts, at most 3 of each with "View all"), `/app/accounts` (every
   account, closed on request, open one), `/app/accounts/$accountId` (balance, balance history chart, new
   transaction, rename, close, its transactions), `/app/net-worth` (every currency), `/app/transactions?accountId&from&to`
-  (all transactions, new transaction), `/app/settings` (sessions). Forms open in a `Dialog` from a button. `/app` is a
+  (all transactions, new transaction), `/app/settings` (two-step verification: `features/manage-two-factor`, which renders by prompt kind; sessions). Forms open in a `Dialog` from a button. `/app` is a
   layout route: the guard and `AppShell` around an `<Outlet />`. `AppShell` fills the window: a rail of icons (a
   bottom bar on phones) and the top bar with the user menu (initials → name, email, Settings, Log out) stay put, only
   `#app-content` scrolls (the router's `scrollToTopSelectors`).

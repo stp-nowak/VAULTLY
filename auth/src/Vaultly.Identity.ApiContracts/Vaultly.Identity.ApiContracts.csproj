@@ -4,7 +4,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
-    <!-- Members whose name says it all carry no summary (minimal comments rule). -->
-    <NoWarn>$(NoWarn);CS1591</NoWarn>
+    <!-- Members and parameters whose name says it all carry no summary (minimal comments rule). -->
+    <NoWarn>$(NoWarn);CS1591;CS1573</NoWarn>
   </PropertyGroup>
 </Project>

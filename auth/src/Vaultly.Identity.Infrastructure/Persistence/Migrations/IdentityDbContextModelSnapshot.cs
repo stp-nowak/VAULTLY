@@ -17,7 +17,7 @@ partial class IdentityDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261129001812_AddTwoFactorSignIn";
+    public override string LastMigrationId => "20261129154116_AddTwoFactorSettings";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -412,6 +412,80 @@ partial class IdentityDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("TwoFactorChallenges");
             });
 
+        modelBuilder.Entity("Vaultly.Identity.Domain.TwoFactorConfirmations.TwoFactorConfirmation", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("ActiveMethod")
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)");
+
+                b.Property<DateTimeOffset?>("ConfirmedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTimeOffset>("ExpiresAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<int>("FailedAttempts")
+                    .HasColumnType("integer");
+
+                b.Property<Guid>("SessionId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid");
+
+                b.HasKey("Id");
+
+                b.HasIndex("UserId", "SessionId", "CreatedAt");
+
+                b.ToTable("TwoFactorConfirmations");
+            });
+
+        modelBuilder.Entity("Vaultly.Identity.Domain.TwoFactorSetups.TwoFactorSetup", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset?>("CompletedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTimeOffset>("ExpiresAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<int>("FailedAttempts")
+                    .HasColumnType("integer");
+
+                b.Property<string>("Method")
+                    .IsRequired()
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)");
+
+                b.Property<DateTimeOffset?>("ResendAvailableAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTimeOffset>("StartedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("State")
+                    .HasMaxLength(2048)
+                    .HasColumnType("character varying(2048)");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid");
+
+                b.HasKey("Id");
+
+                b.HasIndex("UserId", "Method")
+                    .IsUnique();
+
+                b.ToTable("TwoFactorSetups");
+            });
+
         modelBuilder.Entity("Vaultly.Identity.Domain.Users.ExternalIdentities.ExternalIdentity", b =>
             {
                 b.Property<Guid>("Id")
@@ -536,6 +610,38 @@ partial class IdentityDbContextModelSnapshot : ModelSnapshot
 
                         b1.WithOwner()
                             .HasForeignKey("ChallengeId");
+                    });
+
+                b.Navigation("Steps");
+            });
+
+        modelBuilder.Entity("Vaultly.Identity.Domain.TwoFactorConfirmations.TwoFactorConfirmation", b =>
+            {
+                b.OwnsMany("Vaultly.Identity.Domain.TwoFactorChallenges.TwoFactorChallengeStep", "Steps", b1 =>
+                    {
+                        b1.Property<Guid>("ConfirmationId")
+                            .HasColumnType("uuid");
+
+                        b1.Property<string>("Method")
+                            .HasMaxLength(30)
+                            .HasColumnType("character varying(30)");
+
+                        b1.Property<DateTimeOffset?>("ResendAvailableAt")
+                            .HasColumnType("timestamp with time zone");
+
+                        b1.Property<DateTimeOffset>("StartedAt")
+                            .HasColumnType("timestamp with time zone");
+
+                        b1.Property<string>("State")
+                            .HasMaxLength(2048)
+                            .HasColumnType("character varying(2048)");
+
+                        b1.HasKey("ConfirmationId", "Method");
+
+                        b1.ToTable("TwoFactorConfirmationSteps");
+
+                        b1.WithOwner()
+                            .HasForeignKey("ConfirmationId");
                     });
 
                 b.Navigation("Steps");
