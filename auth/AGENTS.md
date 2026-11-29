@@ -60,7 +60,7 @@ Client-facing flow: `./docs/auth-flow.md`. Login UI guidance: `./web/AGENTS.md`.
 | `POST /token` | Form-encoded; `authorization_code` (code, `code_verifier`, `redirect_uri`) and `refresh_token` grants; client auth `client_secret_post` or `client_secret_basic`; refresh token in the body |
 | `POST /revoke` | RFC 7009 refresh-token revocation (ends the session) |
 | `GET /logout` | Ends the SSO session; redirects to a registered `post_logout_redirect_uri` or the UI `/logged-out` |
-| `GET/DELETE /sessions` | User's sessions (bearer access token) |
+| `GET/DELETE /sessions` | User's active sessions — not revoked, SSO or a refresh token still valid (bearer access token) |
 | `GET /account/two-factor`, `POST …/methods/{method}/setup` (`…/setup/restart`), `…/methods/{method}/confirm`, `PUT …/default` | Two-step verification settings (bearer): status (`availableMethods`, `enabledMethods`, `defaultMethod`, `recoveryCodesLeft`, `canReplaceRecoveryCodes`); turning a method on (prompt, then `{ code }` → `{ recoveryCodes }` once); the default method. Payloads are `ApiContracts` types; refusals `{ error }` (400): `invalid_code`, `expired`, `too_many_attempts`, `resend_too_soon`, `method_not_enabled`, `method_already_enabled`, `invalid_input` |
 | `POST /account/two-factor/confirmation`, `…/confirmation/methods/{method}` (`…/resend`), `POST …/methods/{method}/disable`, `POST …/recovery-codes` | Confirming a change with a code of the session's `TwoFactorConfirmation` (`{ code, isRecoveryCode }`): turning a method off (forgets trusted browsers) and new recovery codes (`{ codes }`, shown once) |
 | `GET /api/admin/sign-in` | Admin console sign-in (navigation): straight to the console with an active SSO session, otherwise via the login UI |

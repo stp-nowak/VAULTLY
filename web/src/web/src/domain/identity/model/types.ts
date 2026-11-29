@@ -11,13 +11,12 @@ export interface CurrentUser {
   user: AuthUser;
 }
 
-/** Identity session listed by `GET /api/auth/sessions`. */
+/** Active Identity session (neither revoked nor expired) listed by `GET /api/auth/sessions`. */
 export interface AuthSession {
   createdAt: string;
   id: string;
   ipAddress: string | null;
   isCurrent: boolean;
-  isRevoked: boolean;
   lastUsedAt: string;
   userAgent: string | null;
 }

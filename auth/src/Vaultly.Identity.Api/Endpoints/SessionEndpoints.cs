@@ -39,7 +39,6 @@ public static class SessionEndpoints
                 session.LastUsedAt,
                 session.UserAgent,
                 session.IpAddress,
-                session.IsRevoked,
                 session.IsCurrent))]));
         });
 

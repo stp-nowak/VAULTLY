@@ -58,7 +58,6 @@ export function parseSessionsResponse(value: unknown): AuthSession[] {
       id,
       ipAddress: getString(record, 'ipAddress', 'IpAddress'),
       isCurrent: Boolean(record.isCurrent ?? record.IsCurrent),
-      isRevoked: Boolean(record.isRevoked ?? record.IsRevoked),
       lastUsedAt,
       userAgent: getString(record, 'userAgent', 'UserAgent'),
     };
