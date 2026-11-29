@@ -9,7 +9,7 @@ describe('Badge', () => {
   it('renders its label with the chosen tone', () => {
     render(<Badge tone="accent">Admin</Badge>);
 
-    expect(screen.getByText('Admin').className).toContain('text-accent');
+    expect(screen.getByText('Admin').parentElement?.className).toContain('text-accent');
   });
 });
 

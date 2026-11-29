@@ -117,38 +117,43 @@ export function Select<TValue extends string = string>({
         <ChevronDownIcon className={cn('text-muted transition-transform', isOpen && 'rotate-180')} />
       </button>
       {isOpen && (
-        <ul
-          aria-label={ariaLabel}
-          aria-labelledby={ariaLabelledBy}
+        // The panel clips and the list inside scrolls: a scrollbar of the rounded box itself would cross its corners.
+        <div
           className={cn(
-            'absolute top-full left-0 z-30 mt-1.5 grid max-h-72 w-full min-w-max gap-0.5 overflow-auto rounded-2xl',
-            'border border-line-strong bg-panel p-1.5 shadow-panel backdrop-blur-xl',
+            'absolute top-full left-0 z-30 mt-1.5 w-full min-w-max overflow-hidden rounded-2xl',
+            'border border-line-strong bg-panel py-2 shadow-panel',
           )}
-          id={listId}
           // Keeps focus on the button, so picking an option does not close the list before the click lands.
           onMouseDown={(event) => event.preventDefault()}
-          role="listbox"
         >
-          {options.map((option, index) => (
-            <li
-              aria-disabled={option.disabled || undefined}
-              aria-selected={index === selected}
-              className={cn(
-                'cursor-pointer rounded-xl px-3 py-2 text-ink',
-                index === active && 'bg-surface-raised',
-                index === selected && 'text-accent',
-                option.disabled && 'cursor-not-allowed opacity-45',
-              )}
-              id={optionId(index)}
-              key={option.value}
-              onClick={() => pick(index)}
-              onPointerMove={() => !option.disabled && setActive(index)}
-              role="option"
-            >
-              {option.label}
-            </li>
-          ))}
-        </ul>
+          <ul
+            aria-label={ariaLabel}
+            aria-labelledby={ariaLabelledBy}
+            className="grid max-h-68 gap-0.5 overflow-auto px-1.5"
+            id={listId}
+            role="listbox"
+          >
+            {options.map((option, index) => (
+              <li
+                aria-disabled={option.disabled || undefined}
+                aria-selected={index === selected}
+                className={cn(
+                  'cursor-pointer rounded-xl px-3 py-2 text-ink',
+                  index === active && 'bg-surface-raised',
+                  index === selected && 'text-accent',
+                  option.disabled && 'cursor-not-allowed opacity-45',
+                )}
+                id={optionId(index)}
+                key={option.value}
+                onClick={() => pick(index)}
+                onPointerMove={() => !option.disabled && setActive(index)}
+                role="option"
+              >
+                {option.label}
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
     </div>
   );

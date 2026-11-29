@@ -75,20 +75,20 @@ export function UserMenu() {
         ref={button}
         type="button"
       >
-        {initialsOf(name, email)}
+        <span className="text-trim-cap">{initialsOf(name, email)}</span>
       </button>
 
       {isOpen && (
         <div
           aria-label={t('userMenu.label')}
-          className="absolute top-full right-0 z-30 mt-2 grid w-72 gap-1 rounded-2xl border border-line-strong bg-panel p-2 shadow-panel backdrop-blur-xl"
+          className="absolute top-full right-0 z-30 mt-2 grid w-72 gap-1 rounded-2xl border border-line-strong bg-panel p-2 shadow-panel"
           id={menuId}
           onKeyDown={onMenuKeyDown}
           role="menu"
         >
           <div className="flex items-center gap-3 px-2 py-2">
             <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-accent-soft text-sm font-bold text-accent">
-              {initialsOf(name, email)}
+              <span className="text-trim-cap">{initialsOf(name, email)}</span>
             </span>
             <span className="grid min-w-0">
               <span className="truncate font-bold">{name}</span>

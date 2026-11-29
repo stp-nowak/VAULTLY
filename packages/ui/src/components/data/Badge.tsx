@@ -12,15 +12,17 @@ export interface BadgeProps extends React.HTMLAttributes<HTMLSpanElement> {
 }
 
 /** Small uppercase label for a status or category, e.g. a role or a sign-in method. */
-export function Badge({ className, tone = 'neutral', ...props }: BadgeProps) {
+export function Badge({ children, className, tone = 'neutral', ...props }: BadgeProps) {
   return (
     <span
       className={cn(
-        'inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-bold tracking-label uppercase',
+        'inline-flex min-h-5.5 items-center rounded-full border px-2.5 text-xs font-bold tracking-label uppercase',
         tones[tone],
         className,
       )}
       {...props}
-    />
+    >
+      <span className="text-trim-cap">{children}</span>
+    </span>
   );
 }

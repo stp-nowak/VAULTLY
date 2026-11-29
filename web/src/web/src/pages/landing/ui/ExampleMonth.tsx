@@ -47,12 +47,7 @@ export function ExampleMonth({ className }: ExampleMonthProps) {
   });
 
   return (
-    <figure
-      className={cn(
-        'grid gap-6 rounded-4xl border border-line bg-panel p-6 shadow-panel backdrop-blur-xl md:p-8',
-        className,
-      )}
-    >
+    <figure className={cn('grid gap-6 rounded-4xl border border-line bg-panel p-6 shadow-panel md:p-8', className)}>
       <figcaption className="flex items-baseline justify-between gap-4 border-b border-dashed border-line-strong pb-5">
         <span className="font-display text-2xl font-semibold tracking-display">{t('exampleMonth.caption')}</span>
         <span className="text-xs font-bold tracking-label text-muted uppercase">{t('exampleMonth.label')}</span>

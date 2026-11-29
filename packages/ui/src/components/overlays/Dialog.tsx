@@ -72,7 +72,7 @@ export function Dialog({ children, className, closeLabel, onClose, open, title }
     open &&
     createPortal(
       <div
-        className="fixed inset-0 z-40 grid place-items-center overflow-y-auto bg-canvas/75 p-4 backdrop-blur-sm"
+        className="fixed inset-0 z-40 grid place-items-center overflow-y-auto bg-canvas/75 p-4"
         onMouseDown={(event) => event.target === event.currentTarget && close.current()}
       >
         <div

@@ -46,7 +46,7 @@ export function ConsoleShell({ admin, children }: ConsoleShellProps) {
 
   return (
     <div className="min-h-screen lg:grid lg:grid-cols-[16rem_minmax(0,1fr)]">
-      <header className="sticky top-0 z-10 flex items-center gap-3 border-b border-line bg-sidebar px-3 py-2.5 backdrop-blur-lg lg:hidden">
+      <header className="sticky top-0 z-10 flex items-center gap-3 border-b border-line bg-sidebar px-3 py-2.5 lg:hidden">
         <button
           aria-controls={menuId}
           aria-expanded={isMenuOpen}
@@ -60,9 +60,7 @@ export function ConsoleShell({ admin, children }: ConsoleShellProps) {
         <span className="font-display text-lg font-semibold tracking-display">{t('title')}</span>
       </header>
 
-      {isMenuOpen && (
-        <div aria-hidden className="fixed inset-0 z-20 bg-canvas/70 backdrop-blur-sm lg:hidden" onClick={closeMenu} />
-      )}
+      {isMenuOpen && <div aria-hidden className="fixed inset-0 z-20 bg-canvas/70 lg:hidden" onClick={closeMenu} />}
 
       {/* Closed on narrow screens it is `invisible`, which also takes it out of the tab order and the accessibility tree. */}
       <aside
@@ -70,7 +68,7 @@ export function ConsoleShell({ admin, children }: ConsoleShellProps) {
           'fixed inset-y-0 left-0 z-30 flex w-72 max-w-[85vw] flex-col gap-8 border-r border-line bg-canvas p-6 shadow-panel',
           'transition-[translate,visibility] duration-200 ease-out',
           isMenuOpen ? 'visible translate-x-0' : 'invisible -translate-x-full',
-          'lg:visible lg:sticky lg:top-0 lg:z-auto lg:h-screen lg:w-auto lg:max-w-none lg:translate-x-0 lg:bg-sidebar lg:shadow-none lg:backdrop-blur-lg',
+          'lg:visible lg:sticky lg:top-0 lg:z-auto lg:h-screen lg:w-auto lg:max-w-none lg:translate-x-0 lg:bg-sidebar lg:shadow-none',
         )}
         id={menuId}
       >

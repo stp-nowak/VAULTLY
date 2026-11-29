@@ -15,7 +15,7 @@
   --color-canvas: #09070a;
   --color-surface: rgb(255 255 255 / 0.02);
   --color-surface-raised: rgb(255 255 255 / 0.04);
-  --color-sidebar: rgb(9 7 10 / 0.78);
+  --color-sidebar: rgb(9 7 10 / 0.94);
 
   /* Text */
   --color-ink: #f5f1ea;
@@ -69,7 +69,16 @@
 
 /* Gradient fill of raised panels (cards, dialogs). */
 @utility bg-panel {
-  background-image: linear-gradient(180deg, rgb(30 21 35 / 0.92), rgb(14 10 18 / 0.94));
+  background-image: linear-gradient(180deg, rgb(30 21 35), rgb(14 10 18));
+}
+
+/*
+ * Shrinks a block's line box to cap height and baseline, so centering it centers the letters themselves. Segoe UI's
+ * ascent is much taller than its descent, which otherwise leaves text sitting low. Needs a block container (e.g. a
+ * flex or grid item); browsers without text-box keep the usual line box.
+ */
+@utility text-trim-cap {
+  text-box: trim-both cap alphabetic;
 }
 
 @layer base {

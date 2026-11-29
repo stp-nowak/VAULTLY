@@ -13,7 +13,7 @@ export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElemen
 }
 
 /** Pill-shaped action button. Defaults to `type="button"` so it never submits a form by accident. */
-export function Button({ className, type = 'button', variant = 'primary', ...props }: ButtonProps) {
+export function Button({ children, className, type = 'button', variant = 'primary', ...props }: ButtonProps) {
   return (
     <button
       className={cn(
@@ -25,6 +25,9 @@ export function Button({ className, type = 'button', variant = 'primary', ...pro
       )}
       type={type}
       {...props}
-    />
+    >
+      {/* Labels are mostly lowercase: lifted halfway from the cap-height center towards the x-height center. */}
+      <span className="-translate-y-[0.05em] text-trim-cap">{children}</span>
+    </button>
   );
 }

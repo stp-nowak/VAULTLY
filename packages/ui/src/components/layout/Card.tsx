@@ -10,12 +10,7 @@ export interface CardProps extends React.HTMLAttributes<HTMLElement> {
   size?: keyof typeof sizes;
 }
 
-/** Raised glass panel used for every content block. Renders a `<section>`. */
+/** Raised panel used for every content block. Renders a `<section>`. */
 export function Card({ className, size = 'default', ...props }: CardProps) {
-  return (
-    <section
-      className={cn('grid border border-line bg-panel shadow-panel backdrop-blur-xl', sizes[size], className)}
-      {...props}
-    />
-  );
+  return <section className={cn('grid border border-line bg-panel shadow-panel', sizes[size], className)} {...props} />;
 }
