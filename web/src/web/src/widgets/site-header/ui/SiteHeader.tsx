@@ -12,7 +12,7 @@ export function SiteHeader({ actions }: SiteHeaderProps) {
   const { t } = useTranslation();
 
   return (
-    <header className="sticky top-0 z-10 border-b border-line bg-sidebar backdrop-blur-lg">
+    <header className="sticky top-0 z-10 border-b border-line bg-sidebar">
       <div className="mx-auto flex max-w-300 items-center justify-between gap-4 px-6 py-3.5 lg:px-8">
         <Link className="flex items-center gap-3" to="/">
           <BrandMark />

@@ -32,15 +32,15 @@ export function AppShell({ children }: AppShellProps) {
   const { t } = useTranslation(['widgets/app-shell', 'common']);
 
   return (
-    <div className="flex h-dvh flex-col lg:flex-row">
-      <aside className="order-last shrink-0 border-t border-line bg-sidebar backdrop-blur-lg lg:order-first lg:w-26 lg:border-t-0 lg:border-r">
-        <div className="flex items-center lg:h-full lg:flex-col lg:gap-8 lg:py-6">
-          <Link aria-label={t('common:brand.name')} className="hidden lg:block" to="/app">
+    <div className="flex h-dvh flex-col md:flex-row">
+      <aside className="order-last shrink-0 border-t border-line bg-sidebar md:order-first md:w-26 md:border-t-0 md:border-r">
+        <div className="flex items-center md:h-full md:flex-col md:gap-8 md:py-6">
+          <Link aria-label={t('common:brand.name')} className="hidden md:block" to="/app">
             <BrandMark className="size-12" />
           </Link>
           <nav
             aria-label={t('nav.label')}
-            className="flex flex-1 justify-around py-1.5 lg:flex-col lg:justify-start lg:gap-3 lg:py-0"
+            className="flex flex-1 justify-around py-1.5 md:flex-col md:justify-start md:gap-3 md:py-0"
           >
             {navLinks.map(({ exact, Icon, name, to }) => (
               <Link
@@ -71,8 +71,8 @@ export function AppShell({ children }: AppShellProps) {
       </aside>
 
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-        <header className="flex shrink-0 items-center justify-between gap-4 border-b border-line px-6 py-3 lg:justify-end lg:border-b-0 lg:px-8 lg:pt-5">
-          <Link className="flex items-center gap-3 lg:hidden" to="/app">
+        <header className="flex shrink-0 items-center justify-between gap-4 border-b border-line px-6 py-3 md:justify-end md:border-b-0 md:px-8 md:pt-5">
+          <Link className="flex items-center gap-3 md:hidden" to="/app">
             <BrandMark />
             <span className="text-sm font-bold tracking-[0.14em] text-accent uppercase">{t('common:brand.name')}</span>
           </Link>
@@ -80,7 +80,7 @@ export function AppShell({ children }: AppShellProps) {
           <UserMenu />
         </header>
         <main className="min-h-0 flex-1 overflow-y-auto" id={appContentId}>
-          <div className="mx-auto w-full max-w-7xl px-6 pb-8 lg:px-8">{children}</div>
+          <div className="mx-auto w-full max-w-7xl px-6 pb-8 md:px-8">{children}</div>
         </main>
       </div>
     </div>
