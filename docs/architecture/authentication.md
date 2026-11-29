@@ -136,6 +136,10 @@ The SPA never starts sign-in by itself. With a session, `/` opens `/app` straigh
 landing page and `/app` redirects to `/?returnUrl=<where the user was going>`; "Log in" then sends that local path as
 `returnUrl`, so the user lands where they wanted to be.
 
+The callback always comes back to `Auth:PublicOrigin`, and cookies belong to a host name, so `/api/auth/login` reached
+under another host name for the same server (e.g. `127.0.0.1` instead of `localhost`) first redirects to itself under
+`PublicOrigin` and only there writes `vaultly-login`; otherwise the callback would arrive without it (`invalid_state`).
+
 ## 2. Silent sign-in with an active SSO session
 
 When the web session is gone (cookie expired, new tab after clearing it, another app) but the auth service still

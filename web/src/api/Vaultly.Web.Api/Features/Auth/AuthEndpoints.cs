@@ -42,6 +42,15 @@ public static class AuthEndpoints
         TimeProvider timeProvider)
     {
         var authOptions = options.Value;
+        var publicOrigin = new Uri(authOptions.PublicOrigin);
+
+        // The callback always arrives at PublicOrigin, so the login cookie must be set there too: a login started
+        // under another host name for the same server (127.0.0.1 vs localhost) would come back without it.
+        if (!string.Equals(context.Request.Host.Value, publicOrigin.Authority, StringComparison.OrdinalIgnoreCase))
+        {
+            return Results.Redirect($"{publicOrigin.GetLeftPart(UriPartial.Authority)}{context.Request.Path}{context.Request.QueryString}");
+        }
+
         var state = RandomToken();
         var codeVerifier = RandomToken();
 

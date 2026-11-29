@@ -61,6 +61,22 @@ public sealed class AuthEndpointsTests
     }
 
     [Test]
+    public async Task Login_UnderAnotherHostName_RedirectsToThePublicOriginWithoutSettingTheLoginCookie()
+    {
+        var request = new HttpRequestMessage(HttpMethod.Get, "/api/auth/login?returnUrl=/app/budgets");
+        request.Headers.Host = "127.0.0.1:5173";
+
+        var response = await _client.SendAsync(request);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
+            Assert.That(response.Headers.Location!.OriginalString, Is.EqualTo("https://app.vaultly.local/api/auth/login?returnUrl=/app/budgets"));
+            Assert.That(TestData.SetCookies(response), Is.Empty);
+        });
+    }
+
+    [Test]
     public async Task Callback_ExchangesCodeWithVerifierMatchingTheChallenge()
     {
         string? verifier = null;
