@@ -43,6 +43,10 @@ public sealed class DisableTwoFactorMethodHandler(
             user, request.SessionId, request.Code, now, cancellationToken);
 
         user.DisableTwoFactor(request.Method);
+        if (_twoFactorMethods.RecoveryCodesMethod(user.EnabledTwoFactorMethods, user.DefaultTwoFactorMethod) is null)
+        {
+            user.DiscardRecoveryCodes();
+        }
 
         // A browser trusted while the method was on skipped a step the user may now want everywhere.
         foreach (var device in await _knownDeviceRepository.GetAllForUserAsync(user.Id, cancellationToken))

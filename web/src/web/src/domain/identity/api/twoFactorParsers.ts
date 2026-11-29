@@ -58,10 +58,10 @@ export function parseTwoFactorStatus(value: unknown): TwoFactorStatus {
   const record = asRecord(value, 'Two-step verification status');
   return {
     availableMethods: knownMethods(record.availableMethods),
-    canReplaceRecoveryCodes: record.canReplaceRecoveryCodes === true,
     defaultMethod: isMethod(record.defaultMethod) ? record.defaultMethod : null,
     enabledMethods: knownMethods(record.enabledMethods),
     recoveryCodesLeft: typeof record.recoveryCodesLeft === 'number' ? record.recoveryCodesLeft : 0,
+    recoveryCodesMethod: isMethod(record.recoveryCodesMethod) ? record.recoveryCodesMethod : null,
   };
 }
 

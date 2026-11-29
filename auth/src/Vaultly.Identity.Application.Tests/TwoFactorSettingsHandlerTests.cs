@@ -62,7 +62,7 @@ public sealed class TwoFactorSettingsHandlerTests
     }
 
     [Test]
-    public async Task GetStatus_ListsEveryMethodAndWhetherCodesCanBeReplaced()
+    public async Task GetStatus_ListsEveryMethodAndTheMethodTheCodesBackUp()
     {
         var readService = new Mock<ITwoFactorStatusReadService>();
         readService.Setup(x => x.GetAsync(_user.Id.Value, It.IsAny<CancellationToken>()))
@@ -77,12 +77,12 @@ public sealed class TwoFactorSettingsHandlerTests
             Assert.That(status.EnabledMethods, Is.EqualTo(new[] { TwoFactorMethod.Authenticator }));
             Assert.That(status.DefaultMethod, Is.EqualTo(TwoFactorMethod.Authenticator));
             Assert.That(status.RecoveryCodesLeft, Is.EqualTo(8));
-            Assert.That(status.CanReplaceRecoveryCodes, Is.True);
+            Assert.That(status.RecoveryCodesMethod, Is.EqualTo(TwoFactorMethod.Authenticator));
         });
     }
 
     [Test]
-    public async Task GetStatus_WithOnlyEmail_CannotReplaceCodes()
+    public async Task GetStatus_WithOnlyEmail_HasNoRecoveryCodesMethod()
     {
         var readService = new Mock<ITwoFactorStatusReadService>();
         readService.Setup(x => x.GetAsync(_user.Id.Value, It.IsAny<CancellationToken>()))
@@ -91,7 +91,7 @@ public sealed class TwoFactorSettingsHandlerTests
         var status = await new GetTwoFactorStatusHandler(readService.Object, Methods())
             .Handle(new GetTwoFactorStatusQuery(_user.Id.Value), CancellationToken.None);
 
-        Assert.That(status.CanReplaceRecoveryCodes, Is.False);
+        Assert.That(status.RecoveryCodesMethod, Is.Null);
     }
 
     [Test]
@@ -292,6 +292,32 @@ public sealed class TwoFactorSettingsHandlerTests
     }
 
     [Test]
+    public async Task Disable_TheLastMethodThatGivesCodes_DiscardsTheCodes()
+    {
+        EnableBoth();
+        await StartConfirmation();
+
+        await Disable(TwoFactorMethod.Authenticator, new AccountChangeCode(FakeAppProvider.Code, false));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(_user.EnabledTwoFactorMethods, Is.EqualTo(new[] { TwoFactorMethod.Email }));
+            Assert.That(_user.RecoveryCodes, Is.Empty);
+        });
+    }
+
+    [Test]
+    public async Task Disable_AMethodThatGivesNoCodes_KeepsTheCodes()
+    {
+        EnableBoth();
+        await StartConfirmation();
+
+        await Disable(TwoFactorMethod.Email, new AccountChangeCode(FakeAppProvider.Code, false));
+
+        Assert.That(_user.UnusedRecoveryCodes, Is.EqualTo(1));
+    }
+
+    [Test]
     public async Task Disable_WithAWrongCode_CountsItAndKeepsTheMethod()
     {
         EnableBoth();
@@ -344,9 +370,7 @@ public sealed class TwoFactorSettingsHandlerTests
         EnableBoth();
         await StartConfirmation();
 
-        var codes = await new ReplaceRecoveryCodesHandler(
-                _users.Object, _confirmations, _unitOfWork.Object, Methods(), CodeGenerator(), TokenHasher(), EmailQueue(), new FixedTime(Now), Logger())
-            .Handle(new ReplaceRecoveryCodesCommand(_user.Id.Value, SessionId, new AccountChangeCode(FakeAppProvider.Code, false)), CancellationToken.None);
+        var codes = await ReplaceCodes(new AccountChangeCode(FakeAppProvider.Code, false));
 
         Assert.Multiple(() =>
         {
@@ -356,6 +380,21 @@ public sealed class TwoFactorSettingsHandlerTests
             Assert.That(_user.RedeemRecoveryCode(new TokenHash($"hash:{OneTimeCodes.Normalize(codes[0])}"), Now), Is.True);
         });
     }
+
+    [Test]
+    public async Task ReplaceRecoveryCodes_WithoutAMethodThatGivesCodes_Throws()
+    {
+        _user.EnableTwoFactor(TwoFactorMethod.Email, null, Now);
+        await StartConfirmation();
+
+        Assert.ThrowsAsync<TwoFactorNotEnabledException>(() => ReplaceCodes(new AccountChangeCode(EmailCode, false)));
+        Assert.That(_user.RecoveryCodes, Is.Empty);
+    }
+
+    private Task<IReadOnlyList<string>> ReplaceCodes(AccountChangeCode code)
+        => new ReplaceRecoveryCodesHandler(
+                _users.Object, _confirmations, _unitOfWork.Object, Methods(), CodeGenerator(), TokenHasher(), EmailQueue(), new FixedTime(Now), Logger())
+            .Handle(new ReplaceRecoveryCodesCommand(_user.Id.Value, SessionId, code), CancellationToken.None);
 
     private void EnableBoth()
     {

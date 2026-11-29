@@ -4,10 +4,10 @@ namespace Vaultly.Identity.Application.Features.TwoFactorSettings.GetTwoFactorSt
 
 /// <summary>The user's two-step verification as Settings shows it.</summary>
 /// <param name="AvailableMethods">Every method the service offers.</param>
-/// <param name="CanReplaceRecoveryCodes">Whether one of the user's methods gives recovery codes, so they can get new ones.</param>
+/// <param name="RecoveryCodesMethod">The enabled method the recovery codes back up; <c>null</c> when none gives codes.</param>
 public sealed record TwoFactorStatusDto(
     IReadOnlyList<TwoFactorMethod> AvailableMethods,
     IReadOnlyList<TwoFactorMethod> EnabledMethods,
     TwoFactorMethod? DefaultMethod,
     int RecoveryCodesLeft,
-    bool CanReplaceRecoveryCodes);
+    TwoFactorMethod? RecoveryCodesMethod);

@@ -5,13 +5,13 @@ namespace Vaultly.Identity.ApiContracts;
 
 /// <summary>Body of <c>GET /account/two-factor</c>.</summary>
 /// <param name="AvailableMethods">Every method the service offers.</param>
-/// <param name="CanReplaceRecoveryCodes">Whether one of the user's methods gives recovery codes.</param>
+/// <param name="RecoveryCodesMethod">The enabled method the recovery codes back up; <c>null</c> when none gives codes.</param>
 public sealed record TwoFactorStatusResponse(
     IReadOnlyList<string> AvailableMethods,
     IReadOnlyList<string> EnabledMethods,
     string? DefaultMethod,
     int RecoveryCodesLeft,
-    bool CanReplaceRecoveryCodes);
+    string? RecoveryCodesMethod);
 
 /// <summary>What a two-step verification step asks of the user; clients render by kind, never by method.</summary>
 public enum TwoFactorPromptKind

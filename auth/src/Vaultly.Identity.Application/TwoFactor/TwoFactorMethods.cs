@@ -13,4 +13,16 @@ public sealed class TwoFactorMethods(IEnumerable<ITwoFactorMethodProvider> provi
         => _providers.TryGetValue(method, out var provider)
             ? provider
             : throw new InvalidOperationException($"No provider is registered for two-factor method {method}.");
+
+    /// <summary>
+    /// The enabled method the user's recovery codes back up (the default when it gives codes); <c>null</c> when none
+    /// of them gives codes, so the user should have none.
+    /// </summary>
+    public TwoFactorMethod? RecoveryCodesMethod(IReadOnlyCollection<TwoFactorMethod> enabledMethods, TwoFactorMethod? defaultMethod)
+        => enabledMethods
+            .Where(method => For(method).IssuesRecoveryCodes)
+            .OrderBy(method => method != defaultMethod)
+            .ThenBy(method => method)
+            .Select(method => (TwoFactorMethod?)method)
+            .FirstOrDefault();
 }

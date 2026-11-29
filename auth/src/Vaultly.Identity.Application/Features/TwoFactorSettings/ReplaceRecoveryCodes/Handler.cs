@@ -7,6 +7,7 @@ using Vaultly.Identity.Application.Security;
 using Vaultly.Identity.Application.TwoFactor;
 using Vaultly.Identity.Domain.TwoFactorConfirmations;
 using Vaultly.Identity.Domain.Users;
+using Vaultly.Identity.Domain.Users.TwoFactor.Exceptions;
 
 namespace Vaultly.Identity.Application.Features.TwoFactorSettings.ReplaceRecoveryCodes;
 
@@ -35,6 +36,10 @@ public sealed class ReplaceRecoveryCodesHandler(
     {
         var now = _clock.GetUtcNow();
         var user = await AccountChangeConfirmations.LoadUserAsync(_userRepository, request.UserId, cancellationToken);
+        if (_twoFactorMethods.RecoveryCodesMethod(user.EnabledTwoFactorMethods, user.DefaultTwoFactorMethod) is null)
+        {
+            throw new TwoFactorNotEnabledException();
+        }
 
         await AccountChangeConfirmations.ConfirmAsync(
             _confirmationRepository, _unitOfWork, _twoFactorMethods, _tokenHasher, _logger,

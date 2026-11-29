@@ -105,7 +105,7 @@ public sealed class TwoFactorSettingsEndpointsTests
     public async Task GetStatus_SpellsMethodsWithTheirWireNames()
     {
         _sender.Setup(x => x.Send(new GetTwoFactorStatusQuery(UserId), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new TwoFactorStatusDto([TwoFactorMethod.Authenticator, TwoFactorMethod.Email], [TwoFactorMethod.Email], TwoFactorMethod.Email, 0, false));
+            .ReturnsAsync(new TwoFactorStatusDto([TwoFactorMethod.Authenticator, TwoFactorMethod.Email], [TwoFactorMethod.Authenticator, TwoFactorMethod.Email], TwoFactorMethod.Email, 4, TwoFactorMethod.Authenticator));
 
         var result = await TwoFactorSettingsEndpoints.GetStatusAsync(SignedIn(), _sender.Object);
         var status = (TwoFactorStatusResponse)((IValueHttpResult)result).Value!;
@@ -113,8 +113,9 @@ public sealed class TwoFactorSettingsEndpointsTests
         Assert.Multiple(() =>
         {
             Assert.That(status.AvailableMethods, Is.EqualTo(new[] { "authenticator", "email" }));
-            Assert.That(status.EnabledMethods, Is.EqualTo(new[] { "email" }));
+            Assert.That(status.EnabledMethods, Is.EqualTo(new[] { "authenticator", "email" }));
             Assert.That(status.DefaultMethod, Is.EqualTo("email"));
+            Assert.That(status.RecoveryCodesMethod, Is.EqualTo("authenticator"));
         });
     }
 

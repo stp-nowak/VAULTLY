@@ -17,18 +17,18 @@ describe('two-step verification parsers', () => {
   it('leaves out methods this app does not know yet', () => {
     const status = parseTwoFactorStatus({
       availableMethods: ['authenticator', 'email', 'security_key'],
-      canReplaceRecoveryCodes: true,
       defaultMethod: 'security_key',
       enabledMethods: ['security_key', 'email'],
       recoveryCodesLeft: 7,
+      recoveryCodesMethod: 'security_key',
     });
 
     expect(status).toEqual({
       availableMethods: ['authenticator', 'email'],
-      canReplaceRecoveryCodes: true,
       defaultMethod: null,
       enabledMethods: ['email'],
       recoveryCodesLeft: 7,
+      recoveryCodesMethod: null,
     });
   });
 

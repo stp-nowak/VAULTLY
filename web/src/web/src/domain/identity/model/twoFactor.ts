@@ -15,11 +15,11 @@ export type TwoFactorPrompt =
 /** The user's two-step verification as Settings shows it (`GET /api/auth/two-factor`). */
 export interface TwoFactorStatus {
   availableMethods: TwoFactorMethod[];
-  /** Whether one of the user's methods gives recovery codes, so they can get new ones. */
-  canReplaceRecoveryCodes: boolean;
   defaultMethod: TwoFactorMethod | null;
   enabledMethods: TwoFactorMethod[];
   recoveryCodesLeft: number;
+  /** The enabled method the recovery codes back up; `null` when none of the user's methods gives codes. */
+  recoveryCodesMethod: TwoFactorMethod | null;
 }
 
 /** A method being turned on: what the setup asks for and when a new code may be sent (`null`: it sends none). */

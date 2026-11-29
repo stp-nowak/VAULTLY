@@ -1,6 +1,8 @@
 import type { TwoFactorMethod, TwoFactorStatus } from '@/domain/identity';
 
 export interface MethodRow {
+  /** Whether the user's recovery codes back up this method, so its row shows them. */
+  hasRecoveryCodes: boolean;
   isDefault: boolean;
   isOn: boolean;
   method: TwoFactorMethod;
@@ -8,14 +10,13 @@ export interface MethodRow {
 
 /** One row per method the service offers, in its order. */
 export function methodRows(status: TwoFactorStatus): MethodRow[] {
-  return status.availableMethods.map((method) => ({
-    isDefault: status.defaultMethod === method,
-    isOn: status.enabledMethods.includes(method),
-    method,
-  }));
-}
-
-/** Recovery codes are shown while the user has some or one of their methods gives them. */
-export function showsRecoveryCodes(status: TwoFactorStatus): boolean {
-  return status.enabledMethods.length > 0 && (status.recoveryCodesLeft > 0 || status.canReplaceRecoveryCodes);
+  return status.availableMethods.map((method) => {
+    const isOn = status.enabledMethods.includes(method);
+    return {
+      hasRecoveryCodes: isOn && status.recoveryCodesMethod === method,
+      isDefault: status.defaultMethod === method,
+      isOn,
+      method,
+    };
+  });
 }

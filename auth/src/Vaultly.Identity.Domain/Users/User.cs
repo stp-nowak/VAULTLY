@@ -257,6 +257,9 @@ public sealed class User : AggregateRoot
         RaiseDomainEvent(new RecoveryCodesReplaced(Id, _recoveryCodes.Count));
     }
 
+    /// <summary>Removes every recovery code, e.g. when the last method that gave them is turned off.</summary>
+    public void DiscardRecoveryCodes() => _recoveryCodes.Clear();
+
     /// <summary>Uses an unused recovery code with this hash; <c>false</c> when there is none.</summary>
     public bool RedeemRecoveryCode(TokenHash hash, DateTimeOffset now)
     {

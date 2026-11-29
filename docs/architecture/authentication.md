@@ -396,7 +396,8 @@ sequenceDiagram
 ## 8. Two-step verification
 
 Users turn on a second sign-in step in the web app's Settings. Today the methods are an **authenticator app** (TOTP) and an **email code**; a user may enable several and picks a default.
-Users with methods that can be lost (the authenticator) also get one-time **recovery codes**. The step applies to
+Users with methods that can be lost (the authenticator) also get one-time **recovery codes**; they exist only while
+such a method is on (turning the last one off discards them) and Settings shows them inside that method. The step applies to
 every sign-in that starts a new session, with a password or with Google; a silent SSO sign-in reuses a session that
 already passed it.
 

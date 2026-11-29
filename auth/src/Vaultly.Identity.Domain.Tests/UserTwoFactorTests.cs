@@ -95,6 +95,17 @@ public sealed class UserTwoFactorTests
         => Assert.Throws<TwoFactorNotEnabledException>(() => NewUser().ReplaceRecoveryCodes([Hash("a")]));
 
     [Test]
+    public void DiscardRecoveryCodes_RemovesThemAll()
+    {
+        var user = WithMethods(TwoFactorMethod.Authenticator);
+        user.ReplaceRecoveryCodes([Hash("a"), Hash("b")]);
+
+        user.DiscardRecoveryCodes();
+
+        Assert.That(user.RecoveryCodes, Is.Empty);
+    }
+
+    [Test]
     public void RedeemRecoveryCode_WorksOnce()
     {
         var user = WithMethods(TwoFactorMethod.Authenticator);
