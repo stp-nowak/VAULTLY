@@ -206,28 +206,30 @@
 *Goal: Docker running, auth solid, user can register*
 
 **Infrastructure**
-- Docker Compose — all service containers, Postgres instances, RabbitMQ, Redis
+- Docker Compose — all service containers, Postgres instances, RabbitMQ, Redis ✅
 - YARP API Gateway (`./gateway`): access token validation, routing config, internal tokens per service ✅
-- One solution per service (`auth/src/Vaultly.Auth.slnx`, `gateway/src/Vaultly.Gateway.slnx`, `core/src/Vaultly.Core.slnx`, one per domain service)
+- One solution per service (`auth/src/Vaultly.Auth.slnx`, `gateway/src/Vaultly.Gateway.slnx`, `core/src/Vaultly.Core.slnx`, one per domain service) ✅
 - Shared projects: `Vaultly.Identity.PublicTypes` ✅, `Vaultly.Identity.ApiContracts` ✅, `Vaultly.Core` (+ CQRS messaging) + `Vaultly.Core.Persistence` + `Vaultly.Core.Authentication` + `Vaultly.Core.Testing` ✅, messaging with Rebus on RabbitMQ (`Vaultly.Core.Messaging.Rebus`) ✅, later middleware
-- CI pipeline (GitHub Actions — build + test on PR)
+- CI pipeline (GitHub Actions — build + test on PR) ✅
 
 **Identity Service**
-- .Net 10
-- Register, email verify, login, logout
-- JWT access token + refresh token rotation
-- Password reset via email
-- Google OAuth
-- 2FA with authenticator app
-- Session management endpoints
+- .NET 11 ✅
+- Register, login, logout ✅
+- Email verification: registration by emailed link (email first, then name + password) ✅
+- JWT access token + refresh token rotation ✅
+- Password reset via email ✅
+- Google OAuth ✅
+- 2FA with authenticator app ✅
+- Session management endpoints ✅
 
 **Frontend**
-- React + TypeScript + Vite setup
-- TanStack Router for routing
-- Auth context + protected routes
-- Register / Login / Verify / Reset pages
-- App shell — sidebar nav, topbar, responsive layout
-- Dark mode from day one (finance apps look better dark)
+- React + TypeScript + Vite setup ✅
+- TanStack Router for routing ✅
+- Auth context + protected routes ✅
+- Register / Login / Reset pages ✅
+- Complete registration page (from the emailed link) ✅
+- App shell — sidebar nav, topbar, responsive layout ✅
+- Dark mode from day one (finance apps look better dark) ✅
 
 **Deliverable:** User can sign up, verify, log in, see empty dashboard.
 
@@ -264,10 +266,10 @@
 **Frontend**
 - Bank connection flow (Plaid Link widget embedded)
 - Connected accounts list with balances
-- Transaction feed — unified across all accounts
+- Transaction feed — unified across all accounts ✅
 - Category badges, merchant logos, search + filters
 - Transaction detail drawer (edit category, add tags, split)
-- Net worth widget on dashboard
+- Net worth widget on dashboard ✅
 
 **Deliverable:** Sandbox bank connected, transactions visible, categorized, searchable.
 
