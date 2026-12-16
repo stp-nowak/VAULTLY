@@ -44,7 +44,7 @@ public sealed class RegistrationReadServiceTests
     {
         await using var dbContext = CreateDbContext();
         await AddRegistrationAsync(dbContext, expiresAt: Now.AddMinutes(10));
-        dbContext.Users.Add(User.Create(new EmailAddress("ada@example.com"), new PersonName("Ada"), emailVerified: true, Now));
+        dbContext.Users.Add(User.Create(new EmailAddress("ada@example.com"), new PersonName("Ada"), Now));
         await dbContext.SaveChangesAsync();
 
         var found = await new RegistrationReadService(dbContext).FindPendingAsync(Hash, Now, CancellationToken.None);

@@ -29,7 +29,6 @@ public sealed class IdentityDbContextTests
         var user = User.Create(
             new EmailAddress("user@example.com"),
             new PersonName("Test User"),
-            emailVerified: true,
             now: new DateTimeOffset(2025, 1, 1, 0, 0, 0, TimeSpan.Zero));
 
         dbContext.Users.Add(user);

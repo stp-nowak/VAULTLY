@@ -17,7 +17,7 @@ partial class IdentityDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261216185605_AddRegistrations";
+    public override string LastMigrationId => "20261216192200_RemoveEmailVerified";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -583,9 +583,6 @@ partial class IdentityDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasMaxLength(320)
                     .HasColumnType("character varying(320)");
-
-                b.Property<bool>("EmailVerified")
-                    .HasColumnType("boolean");
 
                 b.Property<string>("Name")
                     .IsRequired()

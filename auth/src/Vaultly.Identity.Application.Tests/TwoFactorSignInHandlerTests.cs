@@ -71,7 +71,7 @@ public sealed class TwoFactorSignInHandlerTests
             new CodeChallenge("E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM"), Now, Now.AddMinutes(10));
         _requests.Setup(x => x.GetByIdAsync(_request.Id, It.IsAny<CancellationToken>())).ReturnsAsync(_request);
 
-        _user = User.Create(new EmailAddress("ada@example.com"), new PersonName("Ada"), emailVerified: true, Now);
+        _user = User.Create(new EmailAddress("ada@example.com"), new PersonName("Ada"), Now);
         _user.EnableTwoFactor(TwoFactorMethod.Authenticator, new ProtectedState("app-secret"), Now);
         _user.EnableTwoFactor(TwoFactorMethod.Email, null, Now);
         _user.ReplaceRecoveryCodes([new TokenHash("hash:ABCDE23456")]);

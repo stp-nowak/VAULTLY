@@ -113,7 +113,7 @@ public sealed class UserReadServiceTests
 
     private static User AddUser(IdentityDbContext dbContext, string email, string name, DateTimeOffset createdAt)
     {
-        var user = User.Create(new EmailAddress(email), new PersonName(name), true, createdAt);
+        var user = User.Create(new EmailAddress(email), new PersonName(name), createdAt);
         dbContext.Users.Add(user);
         return user;
     }

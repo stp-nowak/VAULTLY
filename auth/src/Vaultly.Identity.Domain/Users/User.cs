@@ -29,7 +29,6 @@ public sealed class User : AggregateRoot
     public UserId Id { get; private set; }
     public EmailAddress Email { get; private set; } = null!;
     public PersonName Name { get; private set; } = null!;
-    public bool EmailVerified { get; private set; }
     public DateTimeOffset CreatedAt { get; private set; }
     public UserRole Role { get; private set; }
     public PasswordCredential? Password { get; private set; }
@@ -50,31 +49,28 @@ public sealed class User : AggregateRoot
     public int UnusedRecoveryCodes => _recoveryCodes.Count(x => !x.IsUsed);
 
     /// <summary>
-    /// Creates a new user aggregate with the required invariants enforced.
+    /// Creates a user. Every way in proves the email first (a provider that verified it, the emailed registration
+    /// link, the bootstrap admin from configuration), so a user always owns their email.
     /// </summary>
-    public static User Create(EmailAddress email, PersonName name, bool emailVerified, DateTimeOffset now)
+    public static User Create(EmailAddress email, PersonName name, DateTimeOffset now)
     {
         var user = new User
         {
             Id = UserId.New(),
             Email = email,
             Name = name,
-            EmailVerified = emailVerified,
             CreatedAt = now,
             Role = UserRole.User
         };
 
-        user.RaiseDomainEvent(new UserRegistered(user.Id, user.Email, user.Name, user.EmailVerified));
+        user.RaiseDomainEvent(new UserRegistered(user.Id, user.Email, user.Name));
         return user;
     }
 
-    /// <summary>
-    /// Registers a user who signs in with email and password from an emailed registration link, which proved they own
-    /// the email, so it is verified.
-    /// </summary>
+    /// <summary>Registers a user who signs in with email and password, from an emailed registration link.</summary>
     public static User RegisterWithPassword(EmailAddress email, PersonName name, PasswordHash passwordHash, DateTimeOffset now)
     {
-        var user = Create(email, name, emailVerified: true, now);
+        var user = Create(email, name, now);
         user.Password = PasswordCredential.Create(passwordHash, now);
         return user;
     }
@@ -85,21 +81,8 @@ public sealed class User : AggregateRoot
         RaiseDomainEvent(new UserPasswordSet(Id));
     }
 
-    /// <summary>
-    /// Sets a new password from a redeemed reset link (also the first password of an account without one). Following
-    /// the emailed link proves the user owns the email, so it becomes verified.
-    /// </summary>
-    public void ResetPassword(PasswordHash passwordHash, DateTimeOffset now)
-    {
-        AssignPassword(passwordHash, now);
-        RaiseDomainEvent(new UserPasswordSet(Id));
-
-        if (!EmailVerified)
-        {
-            EmailVerified = true;
-            RaiseDomainEvent(new UserProfileUpdated(Id, Name, EmailVerified));
-        }
-    }
+    /// <summary>Sets a new password from a redeemed reset link (also the first password of an account without one).</summary>
+    public void ResetPassword(PasswordHash passwordHash, DateTimeOffset now) => SetPassword(passwordHash, now);
 
     /// <summary>Stores the same password hashed with newer parameters (no change for the user).</summary>
     public void UpgradePasswordHash(PasswordHash passwordHash)
@@ -130,36 +113,17 @@ public sealed class User : AggregateRoot
     }
 
     /// <summary>
-    /// A provider that verified the email signs in to this account. If the email was not verified yet (the account was
-    /// registered with a password nobody confirmed), the password is removed, because whoever set it may not own the
-    /// email. Returns whether that happened, so the caller can also end the account's sessions.
-    /// </summary>
-    public bool SecureWithVerifiedEmail()
-    {
-        if (EmailVerified)
-        {
-            return false;
-        }
-
-        ClearPassword();
-        EmailVerified = true;
-        RaiseDomainEvent(new UserProfileUpdated(Id, Name, EmailVerified));
-        return true;
-    }
-
-    /// <summary>
     /// Updates the user profile details.
     /// </summary>
-    public void UpdateProfile(PersonName name, bool emailVerified)
+    public void UpdateProfile(PersonName name)
     {
-        var changed = Name != name || EmailVerified != emailVerified;
-        Name = name;
-        EmailVerified = emailVerified;
-
-        if (changed)
+        if (Name == name)
         {
-            RaiseDomainEvent(new UserProfileUpdated(Id, Name, EmailVerified));
+            return;
         }
+
+        Name = name;
+        RaiseDomainEvent(new UserProfileUpdated(Id, Name));
     }
 
     /// <summary>
@@ -273,18 +237,6 @@ public sealed class User : AggregateRoot
         code.MarkUsed(now);
         RaiseDomainEvent(new RecoveryCodeRedeemed(Id, UnusedRecoveryCodes));
         return true;
-    }
-
-    /// <summary>The user proved they read mail sent to <see cref="Email"/>, e.g. by entering an emailed code.</summary>
-    public void ConfirmEmailVerified()
-    {
-        if (EmailVerified)
-        {
-            return;
-        }
-
-        EmailVerified = true;
-        RaiseDomainEvent(new UserProfileUpdated(Id, Name, EmailVerified));
     }
 
     private TwoFactorCredential? FindTwoFactorCredential(TwoFactorMethod method)

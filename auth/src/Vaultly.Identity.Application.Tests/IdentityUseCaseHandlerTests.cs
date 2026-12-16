@@ -212,7 +212,6 @@ public sealed class IdentityUseCaseHandlerTests
             oauthStates.Object,
             _requests.Object,
             users.Object,
-            _sessions.Object,
             _unitOfWork.Object,
             [new TestProvider("google", "Google", true, new ExternalIdentityInfo("subject-1", "user@example.com", true, "Test User", "expected-nonce"))],
             new Mock<ISignInSettingsRepository>().Object,
@@ -372,7 +371,7 @@ public sealed class IdentityUseCaseHandlerTests
     {
         var session = CreateSession();
         session.IssueAuthCode(new CodeHash("hash:auth-code"), Now.AddMinutes(2), new ClientId(ClientIdValue), new RedirectUri(Callback), new CodeChallenge(Challenge));
-        var user = User.Create(new EmailAddress("user@example.com"), new PersonName("Test User"), true, Now);
+        var user = User.Create(new EmailAddress("user@example.com"), new PersonName("Test User"), Now);
         var users = new Mock<IUserRepository>();
         var jwt = new Mock<IJwtTokenService>();
         _sessions.Setup(x => x.GetByAuthCodeHashAsync(new CodeHash("hash:auth-code"), CancellationToken.None)).ReturnsAsync(session);

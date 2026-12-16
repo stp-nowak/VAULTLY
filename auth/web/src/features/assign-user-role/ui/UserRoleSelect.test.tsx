@@ -11,7 +11,6 @@ import { UserRoleSelect } from './UserRoleSelect';
 const grace: UserSummary = {
   createdAt: '2026-11-20T08:15:00Z',
   email: 'grace@example.com',
-  emailVerified: true,
   id: 'u-2',
   name: 'Grace Hopper',
   role: 'user',

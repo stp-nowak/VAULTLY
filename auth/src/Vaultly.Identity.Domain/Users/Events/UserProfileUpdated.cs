@@ -7,5 +7,4 @@ namespace Vaultly.Identity.Domain.Users.Events;
 /// </summary>
 public sealed record UserProfileUpdated(
     UserId UserId,
-    PersonName Name,
-    bool EmailVerified) : DomainEvent;
+    PersonName Name) : DomainEvent;

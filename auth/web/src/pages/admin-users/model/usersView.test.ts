@@ -7,7 +7,6 @@ import { resolveUsersView } from './usersView';
 const user = {
   createdAt: '2026-11-20T08:15:00Z',
   email: 'ada@example.com',
-  emailVerified: true,
   id: 'u-1',
   name: 'Ada',
   role: 'user' as const,

@@ -121,7 +121,6 @@ public sealed class AdminConsoleHandlerTests
             oauthStates.Object,
             _requests.Object,
             _users.Object,
-            _sessions.Object,
             _unitOfWork.Object,
             [new TestProvider(new ExternalIdentityInfo("subject-1", "admin@example.com", true, "Admin", "nonce"))],
             new Mock<ISignInSettingsRepository>().Object,
@@ -202,7 +201,6 @@ public sealed class AdminConsoleHandlerTests
         {
             Assert.That(created!.Email.Value, Is.EqualTo("owner@example.com"));
             Assert.That(created.Name.Value, Is.EqualTo("owner"));
-            Assert.That(created.EmailVerified, Is.True);
             Assert.That(created.IsAdmin, Is.True);
         });
         _unitOfWork.Verify(x => x.SaveChangesAsync(CancellationToken.None), Times.Once);
@@ -337,7 +335,7 @@ public sealed class AdminConsoleHandlerTests
     private EnsureBootstrapAdminHandler CreateEnsureBootstrapAdminHandler()
         => new(_users.Object, _unitOfWork.Object, new Infrastructure.Security.IdentityPasswordHasher(), Clock(), Microsoft.Extensions.Options.Options.Create(_identityOptions), Logger());
 
-    private static User CreateUser() => User.Create(new EmailAddress("user@example.com"), new PersonName("Test User"), true, Now);
+    private static User CreateUser() => User.Create(new EmailAddress("user@example.com"), new PersonName("Test User"), Now);
 
     private static Session CreateSession(DateTimeOffset ssoExpiresAt)
         => Session.Create(UserId.New(), new AuthMethod("google"), null, null, new TokenHash("hash:sso-token"), ssoExpiresAt.AddHours(-12), ssoExpiresAt);

@@ -151,18 +151,8 @@ public sealed class UserTwoFactorTests
         Assert.That(user.GetTwoFactorCredential(TwoFactorMethod.Authenticator).State, Is.EqualTo(updated));
     }
 
-    [Test]
-    public void ConfirmEmailVerified_VerifiesAnUnverifiedEmail()
-    {
-        var user = NewUser();
-
-        user.ConfirmEmailVerified();
-
-        Assert.That(user.EmailVerified, Is.True);
-    }
-
     private static User NewUser()
-        => User.Create(new EmailAddress("ada@example.com"), new PersonName("Ada"), emailVerified: false, Now);
+        => User.Create(new EmailAddress("ada@example.com"), new PersonName("Ada"), Now);
 
     private static User WithMethods(params TwoFactorMethod[] methods)
     {

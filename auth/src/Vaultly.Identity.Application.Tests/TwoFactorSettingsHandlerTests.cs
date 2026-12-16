@@ -57,7 +57,7 @@ public sealed class TwoFactorSettingsHandlerTests
         _devices = new InMemoryKnownDevices();
         _emails = [];
         _recoveryCodesIssued = 0;
-        _user = User.Create(new EmailAddress("ada@example.com"), new PersonName("Ada"), emailVerified: true, Now);
+        _user = User.Create(new EmailAddress("ada@example.com"), new PersonName("Ada"), Now);
         _users.Setup(x => x.GetByIdAsync(_user.Id, It.IsAny<CancellationToken>())).ReturnsAsync(() => _user);
     }
 

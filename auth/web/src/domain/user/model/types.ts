@@ -4,7 +4,6 @@ export type UserRole = 'admin' | 'user';
 export interface UserSummary {
   createdAt: string;
   email: string;
-  emailVerified: boolean;
   id: string;
   name: string;
   role: UserRole;

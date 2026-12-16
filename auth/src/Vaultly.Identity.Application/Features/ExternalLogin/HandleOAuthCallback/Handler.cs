@@ -21,7 +21,6 @@ public sealed class HandleOAuthCallbackHandler(
     IOAuthStateRepository oauthStateRepository,
     IAuthorizationRequestRepository authorizationRequestRepository,
     IUserRepository userRepository,
-    ISessionRepository sessionRepository,
     IUnitOfWork unitOfWork,
     IEnumerable<IExternalOAuthProvider> providers,
     ISignInSettingsRepository signInSettingsRepository,
@@ -34,7 +33,6 @@ public sealed class HandleOAuthCallbackHandler(
     private readonly IOAuthStateRepository _oauthStateRepository = oauthStateRepository;
     private readonly IAuthorizationRequestRepository _authorizationRequestRepository = authorizationRequestRepository;
     private readonly IUserRepository _userRepository = userRepository;
-    private readonly ISessionRepository _sessionRepository = sessionRepository;
     private readonly IUnitOfWork _unitOfWork = unitOfWork;
     private readonly IReadOnlyDictionary<ProviderId, IExternalOAuthProvider> _providers = providers.ToDictionary(x => x.Id);
     private readonly SignInGate _signInGate = signInGate;
@@ -92,23 +90,17 @@ public sealed class HandleOAuthCallbackHandler(
             var email = new EmailAddress(identityInfo.Email);
             var name = new PersonName(identityInfo.Name);
             var existingUser = await _userRepository.GetByEmailAsync(email, cancellationToken);
-            var isNewUser = existingUser is null;
-
-            user = existingUser ?? User.Create(email, name, identityInfo.EmailVerified, now);
-            if (isNewUser)
+            user = existingUser ?? User.Create(email, name, now);
+            if (existingUser is null)
             {
                 _userRepository.Add(user);
                 _logger.Information("Created user {UserId} from provider {ProviderId}", user.Id.Value, provider.Id.Value);
-            }
-            else
-            {
-                await SecureUnverifiedAccountAsync(user, now, cancellationToken);
             }
 
             user.LinkExternalIdentity(provider.Id, providerUserId, email, name, now);
         }
 
-        user.UpdateProfile(new PersonName(identityInfo.Name), identityInfo.EmailVerified);
+        user.UpdateProfile(new PersonName(identityInfo.Name));
 
         // The device cookie never reaches this cross-site callback, so a trusted browser is recognised only on the
         // two-factor page (OpenSignInChallenge).
@@ -131,22 +123,5 @@ public sealed class HandleOAuthCallbackHandler(
             result is TwoFactorRequired);
 
         return result;
-    }
-
-    // Someone may have registered this email with a password without owning it. The provider has now proven who owns
-    // it, so that password and every session started with it are removed before the owner gets in.
-    private async Task SecureUnverifiedAccountAsync(User user, DateTimeOffset now, CancellationToken cancellationToken)
-    {
-        if (!user.SecureWithVerifiedEmail())
-        {
-            return;
-        }
-
-        foreach (var session in await _sessionRepository.GetActiveForUserAsync(user.Id, cancellationToken))
-        {
-            session.RevokeWithTokens(now);
-        }
-
-        _logger.Warning("Removed the password and ended the sessions of unverified user {UserId} on provider sign-in", user.Id.Value);
     }
 }

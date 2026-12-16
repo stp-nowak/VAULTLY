@@ -103,7 +103,7 @@ public sealed class RegistrationHandlerTests
     [Test]
     public async Task Start_ForAnEmailWithAnAccount_EmailsHowToSignInInstead()
     {
-        var user = User.Create(new EmailAddress("ada@example.com"), new PersonName("Ada"), emailVerified: true, Now);
+        var user = User.Create(new EmailAddress("ada@example.com"), new PersonName("Ada"), Now);
         _users.Setup(x => x.GetByEmailAsync(user.Email, It.IsAny<CancellationToken>())).ReturnsAsync(user);
 
         await CreateStartHandler().Handle(Start("ada@example.com"), CancellationToken.None);
@@ -203,7 +203,7 @@ public sealed class RegistrationHandlerTests
         => Assert.ThrowsAsync<InvalidValueException>(() => CreateStartHandler().Handle(Start("not-an-email"), CancellationToken.None));
 
     [Test]
-    public async Task Complete_CreatesAVerifiedUserAndSignsItInToTheSignInItStartedFrom()
+    public async Task Complete_CreatesTheUserAndSignsItInToTheSignInItStartedFrom()
     {
         var registration = PendingRegistration();
         _tokenGenerator.SetupSequence(x => x.GenerateToken(32)).Returns("sso-token").Returns("auth-code").Returns("device-token");
@@ -215,7 +215,6 @@ public sealed class RegistrationHandlerTests
         {
             Assert.That(user.Email, Is.EqualTo(registration.Email));
             Assert.That(user.Name.Value, Is.EqualTo("Ada Lovelace"));
-            Assert.That(user.EmailVerified, Is.True);
             Assert.That(Hasher.Verify(user.PasswordHash!, new Password(GoodPassword)), Is.EqualTo(PasswordVerification.Succeeded));
             Assert.That(registration.CompletedAt, Is.EqualTo(Now));
             Assert.That(_startedSession!.UserId, Is.EqualTo(user.Id));
@@ -264,7 +263,7 @@ public sealed class RegistrationHandlerTests
     public void Complete_WhenTheEmailGotAnAccountMeanwhile_ThrowsAndKeepsTheLink()
     {
         var registration = PendingRegistration();
-        var user = User.Create(registration.Email, new PersonName("Ada"), emailVerified: true, Now);
+        var user = User.Create(registration.Email, new PersonName("Ada"), Now);
         _users.Setup(x => x.GetByEmailAsync(registration.Email, It.IsAny<CancellationToken>())).ReturnsAsync(user);
 
         Assert.ThrowsAsync<RegistrationLinkInvalidException>(() => CreateCompleteHandler().Handle(Complete(Token), CancellationToken.None));

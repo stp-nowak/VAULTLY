@@ -79,7 +79,7 @@ public sealed class TwoFactorMethodTests
     public async Task Authenticator_SetupShowsANewKeyAsQrCodeAndAcceptsItsCode()
     {
         var provider = Authenticator();
-        var user = User.Create(new EmailAddress("ada@example.com"), new PersonName("Ada"), emailVerified: true, DateTimeOffset.UnixEpoch);
+        var user = User.Create(new EmailAddress("ada@example.com"), new PersonName("Ada"), DateTimeOffset.UnixEpoch);
         var at = DateTimeOffset.FromUnixTimeSeconds(1111111109);
 
         var step = await provider.StartSetupAsync(user, CancellationToken.None);
@@ -104,7 +104,7 @@ public sealed class TwoFactorMethodTests
     public async Task Authenticator_SetupRefusesAWrongCode()
     {
         var provider = Authenticator();
-        var user = User.Create(new EmailAddress("ada@example.com"), new PersonName("Ada"), emailVerified: true, DateTimeOffset.UnixEpoch);
+        var user = User.Create(new EmailAddress("ada@example.com"), new PersonName("Ada"), DateTimeOffset.UnixEpoch);
 
         var step = await provider.StartSetupAsync(user, CancellationToken.None);
 

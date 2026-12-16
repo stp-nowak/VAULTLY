@@ -115,9 +115,9 @@ public sealed class PasswordResetTests
     }
 
     [Test]
-    public void UserResetPassword_SetsThePasswordAndVerifiesTheEmail()
+    public void UserResetPassword_ReplacesThePassword()
     {
-        var user = User.Create(new EmailAddress("ada@example.com"), new PersonName("Ada"), emailVerified: false, Now);
+        var user = User.Create(new EmailAddress("ada@example.com"), new PersonName("Ada"), Now);
         user.SetPassword(new PasswordHash("old"), Now);
         user.ClearDomainEvents();
 
@@ -126,25 +126,19 @@ public sealed class PasswordResetTests
         Assert.Multiple(() =>
         {
             Assert.That(user.PasswordHash, Is.EqualTo(new PasswordHash("new")));
-            Assert.That(user.EmailVerified, Is.True);
             Assert.That(user.Password!.SetAt, Is.EqualTo(Now.AddDays(1)));
             Assert.That(user.DomainEvents.OfType<UserPasswordSet>(), Has.Exactly(1).Items);
-            Assert.That(user.DomainEvents.OfType<UserProfileUpdated>().Single().EmailVerified, Is.True);
         });
     }
 
     [Test]
     public void UserResetPassword_ForAnAccountWithoutPassword_GivesItItsFirstPassword()
     {
-        var user = User.Create(new EmailAddress("ada@example.com"), new PersonName("Ada"), emailVerified: true, Now);
+        var user = User.Create(new EmailAddress("ada@example.com"), new PersonName("Ada"), Now);
 
         user.ResetPassword(new PasswordHash("new"), Now);
 
-        Assert.Multiple(() =>
-        {
-            Assert.That(user.HasPassword, Is.True);
-            Assert.That(user.DomainEvents.OfType<UserProfileUpdated>(), Is.Empty);
-        });
+        Assert.That(user.HasPassword, Is.True);
     }
 
     private static PasswordReset Issue() => PasswordReset.Issue(UserId.New(), new TokenHash("hash:link"), Now, ExpiresAt);

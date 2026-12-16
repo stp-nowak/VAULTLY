@@ -8,5 +8,4 @@ namespace Vaultly.Identity.Domain.Users.Events;
 public sealed record UserRegistered(
     UserId UserId,
     EmailAddress Email,
-    PersonName Name,
-    bool EmailVerified) : DomainEvent;
+    PersonName Name) : DomainEvent;

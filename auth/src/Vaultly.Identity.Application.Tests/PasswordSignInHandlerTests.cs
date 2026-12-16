@@ -194,7 +194,7 @@ public sealed class PasswordSignInHandlerTests
     [Test]
     public void SignIn_ForAnAccountWithoutPassword_RefusesTheSameWay()
     {
-        var user = User.Create(new EmailAddress("ada@example.com"), new PersonName("Ada"), true, Now);
+        var user = User.Create(new EmailAddress("ada@example.com"), new PersonName("Ada"), Now);
         _users.Setup(x => x.GetByEmailAsync(user.Email, It.IsAny<CancellationToken>())).ReturnsAsync(user);
 
         var ex = Assert.ThrowsAsync<PasswordSignInException>(() => CreateSignInHandler().Handle(
@@ -273,7 +273,7 @@ public sealed class PasswordSignInHandlerTests
     [Test]
     public async Task ProviderSignIn_WithTwoFactorOn_IssuesAChallenge()
     {
-        var user = User.Create(new EmailAddress("ada@example.com"), new PersonName("Ada"), emailVerified: true, Now);
+        var user = User.Create(new EmailAddress("ada@example.com"), new PersonName("Ada"), Now);
         user.LinkExternalIdentity(new ProviderId("google"), new ProviderUserId("google-subject"), user.Email, user.Name, Now);
         user.EnableTwoFactor(TwoFactorMethod.Email, null, Now);
         _users.Setup(x => x.GetByExternalIdentityAsync(new ProviderId("google"), new ProviderUserId("google-subject"), It.IsAny<CancellationToken>()))
@@ -288,7 +288,7 @@ public sealed class PasswordSignInHandlerTests
             .ReturnsAsync(new ExternalIdentityInfo("google-subject", "ada@example.com", true, "Ada", "nonce"));
 
         var result = await new HandleOAuthCallbackHandler(
-                oauthStates.Object, _requests.Object, _users.Object, _sessions.Object, _unitOfWork.Object, [google.Object],
+                oauthStates.Object, _requests.Object, _users.Object, _unitOfWork.Object, [google.Object],
                 _settings.Object, Gate(), Clock(), Logger())
             .Handle(new HandleOAuthCallbackCommand("google", "code", "state", null, null), CancellationToken.None);
 
@@ -301,16 +301,13 @@ public sealed class PasswordSignInHandlerTests
     }
 
     [Test]
-    public async Task ProviderSignIn_ToAnUnverifiedPasswordAccount_RemovesThePasswordAndEndsItsSessions()
+    public async Task ProviderSignIn_ToAPasswordAccountWithTheSameEmail_LinksTheProviderAndKeepsThePassword()
     {
-        var squatter = User.Create(new EmailAddress("ada@example.com"), new PersonName("Not Ada"), emailVerified: false, Now);
-        squatter.SetPassword(Hasher.Hash(new Password(GoodPassword)), Now);
-        var squatterSession = Session.Create(squatter.Id, new AuthMethod("password"), null, null, new TokenHash("old"), Now, Now.AddHours(1));
+        var user = User.RegisterWithPassword(new EmailAddress("ada@example.com"), new PersonName("Ada"), Hasher.Hash(new Password(GoodPassword)), Now);
         var oauthState = OAuthState.Create(new OAuthStateValue("state"), new CodeVerifier("verifier"), new Nonce("nonce"), Now.AddMinutes(5), _request.Id);
         var oauthStates = new Mock<IOAuthStateRepository>();
         oauthStates.Setup(x => x.GetByStateAsync(new OAuthStateValue("state"), It.IsAny<CancellationToken>())).ReturnsAsync(oauthState);
-        _users.Setup(x => x.GetByEmailAsync(squatter.Email, It.IsAny<CancellationToken>())).ReturnsAsync(squatter);
-        _sessions.Setup(x => x.GetActiveForUserAsync(squatter.Id, It.IsAny<CancellationToken>())).ReturnsAsync([squatterSession]);
+        _users.Setup(x => x.GetByEmailAsync(user.Email, It.IsAny<CancellationToken>())).ReturnsAsync(user);
         var google = new Mock<IExternalOAuthProvider>();
         google.SetupGet(x => x.Id).Returns(new ProviderId("google"));
         google.SetupGet(x => x.IsConfigured).Returns(true);
@@ -318,16 +315,15 @@ public sealed class PasswordSignInHandlerTests
             .ReturnsAsync(new ExternalIdentityInfo("google-subject", "ada@example.com", true, "Ada Lovelace", "nonce"));
 
         await new HandleOAuthCallbackHandler(
-            oauthStates.Object, _requests.Object, _users.Object, _sessions.Object, _unitOfWork.Object, [google.Object],
+            oauthStates.Object, _requests.Object, _users.Object, _unitOfWork.Object, [google.Object],
             _settings.Object, Gate(), Clock(), Logger())
             .Handle(new HandleOAuthCallbackCommand("google", "code", "state", null, null), CancellationToken.None);
 
         Assert.Multiple(() =>
         {
-            Assert.That(squatter.HasPassword, Is.False);
-            Assert.That(squatter.EmailVerified, Is.True);
-            Assert.That(squatterSession.IsRevoked, Is.True);
-            Assert.That(_startedSession!.UserId, Is.EqualTo(squatter.Id));
+            Assert.That(user.HasPassword, Is.True);
+            Assert.That(user.ExternalIdentities.Single().ProviderId, Is.EqualTo(new ProviderId("google")));
+            Assert.That(_startedSession!.UserId, Is.EqualTo(user.Id));
         });
     }
 
