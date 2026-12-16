@@ -11,7 +11,6 @@ public sealed record UserSummaryDto(
     string Email,
     string Name,
     UserRole Role,
-    bool EmailVerified,
     DateTimeOffset CreatedAt,
     IReadOnlyList<string> SignInMethods);
 

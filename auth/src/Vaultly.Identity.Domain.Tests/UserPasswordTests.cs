@@ -14,14 +14,13 @@ public sealed class UserPasswordTests
     private static readonly DateTimeOffset Now = new(2025, 1, 1, 12, 0, 0, TimeSpan.Zero);
 
     [Test]
-    public void RegisterWithPassword_CreatesAVerifiedUserWithThePassword()
+    public void RegisterWithPassword_CreatesAUserWithThePassword()
     {
         var user = Register();
 
         Assert.Multiple(() =>
         {
             Assert.That(user.HasPassword, Is.True);
-            Assert.That(user.EmailVerified, Is.True);
             Assert.That(user.Role, Is.EqualTo(UserRole.User));
             Assert.That(user.DomainEvents.OfType<UserRegistered>(), Has.Exactly(1).Items);
         });
@@ -44,38 +43,9 @@ public sealed class UserPasswordTests
     }
 
     [Test]
-    public void SecureWithVerifiedEmail_ForAnUnverifiedAccount_RemovesThePasswordAndVerifies()
-    {
-        var user = UnverifiedWithPassword();
-
-        var secured = user.SecureWithVerifiedEmail();
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(secured, Is.True);
-            Assert.That(user.HasPassword, Is.False);
-            Assert.That(user.EmailVerified, Is.True);
-            Assert.That(user.DomainEvents.OfType<UserPasswordRemoved>(), Has.Exactly(1).Items);
-        });
-    }
-
-    [Test]
-    public void SecureWithVerifiedEmail_ForAVerifiedAccount_KeepsThePassword()
-    {
-        var user = User.Create(new EmailAddress("ada@example.com"), new PersonName("Ada"), emailVerified: true, Now);
-        user.SetPassword(new PasswordHash("hash"), Now);
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(user.SecureWithVerifiedEmail(), Is.False);
-            Assert.That(user.HasPassword, Is.True);
-        });
-    }
-
-    [Test]
     public void UpgradePasswordHash_OnlyReplacesAnExistingPassword()
     {
-        var withoutPassword = User.Create(new EmailAddress("ada@example.com"), new PersonName("Ada"), true, Now);
+        var withoutPassword = User.Create(new EmailAddress("ada@example.com"), new PersonName("Ada"), Now);
         var withPassword = Register();
 
         withoutPassword.UpgradePasswordHash(new PasswordHash("new"));
@@ -105,12 +75,4 @@ public sealed class UserPasswordTests
 
     private static User Register()
         => User.RegisterWithPassword(new EmailAddress("ada@example.com"), new PersonName("Ada"), new PasswordHash("hash"), Now);
-
-    /// <summary>An account registered with a password before registration links proved the email.</summary>
-    private static User UnverifiedWithPassword()
-    {
-        var user = User.Create(new EmailAddress("ada@example.com"), new PersonName("Ada"), emailVerified: false, Now);
-        user.SetPassword(new PasswordHash("hash"), Now);
-        return user;
-    }
 }

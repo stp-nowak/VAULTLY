@@ -343,7 +343,7 @@ sequenceDiagram
     A-->>UI: 200 email (400 registration_link_invalid)
     U->>UI: name + password
     UI->>A: POST /api/registrations/completion (X-CSRF: 1) token, name, password
-    Note over A: link pending, email still free: mark it used, create the user<br/>with a verified email; while its sign-in is pending, start Session
+    Note over A: link pending, email still free: mark it used, create the user;<br/>while its sign-in is pending, start Session
     A-->>UI: 200 redirectUrl + Set-Cookie vaultly_sso<br/>(redirectUrl null when the sign-in is over)
     UI->>U: full-page navigation to redirectUrl, or "Go back to the app and sign in"
 ```
@@ -375,9 +375,11 @@ sequenceDiagram
   it started from, which stays open as long, so finishing the registration signs the new account in to that app. When
   that sign-in is over (completed elsewhere), the account is still created and the page says to sign in from the app.
   A link whose email got an account meanwhile (e.g. through Google) answers `registration_link_invalid`.
-- Accounts registered with a password before registration links existed may be **unverified**. If someone signs in
-  with a provider that verified the same email, the Identity service removes the password from such an account and
-  ends its sessions before linking the provider, because whoever registered it may not own the email.
+- **Every account owns its email**: Google accounts must have a verified email, password accounts come only from the
+  emailed link, and the bootstrap admin comes from configuration. So users keep no "email verified" flag, and signing
+  in with a provider whose email matches an account links the provider to it. Password accounts registered before
+  registration links existed lost their password and sessions in the migration that removed the flag (a password
+  reset or a provider gets their owner back in).
 
 ## 7. Password reset
 
@@ -418,8 +420,7 @@ sequenceDiagram
   once, for 30 minutes, and only the newest link of a user is valid. At most one mail per minute per account, plus the
   per-address rate limit of the password endpoints.
 - **Accounts without a password** (registered through Google) get a link too; following it gives them a first password,
-  so they can sign in either way. Following the link proves the user owns the email, so it becomes verified (the
-  provider-takeover rule in section 6 then no longer removes this password).
+  so they can sign in either way.
 - **After a reset** every session of the account ends, so whoever knew the old password is signed out.
 - **The token stays out of logs and referrers:** it reaches the API only in a POST body, the pages send no referrer,
   and email bodies are never logged. It stays in the page URL, so a refresh keeps working; the copy in the browser
@@ -576,7 +577,7 @@ stateDiagram-v2
 | Account enumeration or mail flooding through password reset | Same 202 and message for every email; mail sent in the background; one mail per minute per account; per-address rate limit | `RequestPasswordResetHandler`, `PasswordReset.AllowsAnotherAt`, `PasswordEndpoints` |
 | Reset token leaking from the browser | Token sent to the API only in a POST body, no referrer; single-use and short-lived, so the copy left in the address bar and history expires with it; email bodies never logged | `index.html`, `nginx.conf.template`, `EmailMessage.ToString` |
 | Login CSRF on the password endpoints | `X-CSRF: 1` required; no CORS | `CsrfHeaderFilter` |
-| Pre-registering someone else's email | Password accounts are created only from a link emailed to the address; older unverified password accounts lose their password and sessions when a provider proves who owns the email | `Registration`, `CompleteRegistrationHandler`, `User.SecureWithVerifiedEmail`, `HandleOAuthCallbackHandler` |
+| Pre-registering someone else's email | Password accounts are created only from a link emailed to the address; password accounts from before registration links lost their password and sessions when the email-verified flag was removed | `Registration`, `CompleteRegistrationHandler`, migration `RemoveEmailVerified` |
 | Login CSRF / forged callback | `state` bound to the encrypted `vaultly-login` cookie, compared in constant time | `AuthEndpoints.CallbackAsync` |
 | Intercepted authorization code | PKCE S256, code bound to client + redirect URI, client secret at `/token`, single use, burned on failure | `Session.ConsumeAuthCode`, `CodeChallenge` |
 | Open redirect | Clients and redirect/post-logout URIs registered per client; invalid ones are never redirected; `returnUrl` must be a local path in the SPA and in the BFF | `ClientRegistry`, `StartAuthorizationHandler`, `SanitizeReturnUrl`, `readLocalPath` |

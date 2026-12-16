@@ -16,7 +16,7 @@ public sealed class UserTests
     {
         var now = new DateTimeOffset(2025, 1, 1, 0, 0, 0, TimeSpan.Zero);
 
-        var user = User.Create(new EmailAddress("user@example.com"), new PersonName("Test User"), true, now);
+        var user = User.Create(new EmailAddress("user@example.com"), new PersonName("Test User"), now);
 
         Assert.That(user.DomainEvents.OfType<UserRegistered>().Single().UserId, Is.EqualTo(user.Id));
     }
@@ -25,7 +25,7 @@ public sealed class UserTests
     public void LinkExternalIdentity_WhenDuplicate_ThrowsDuplicateExternalIdentityException()
     {
         var now = new DateTimeOffset(2025, 1, 1, 0, 0, 0, TimeSpan.Zero);
-        var user = User.Create(new EmailAddress("user@example.com"), new PersonName("Test User"), true, now);
+        var user = User.Create(new EmailAddress("user@example.com"), new PersonName("Test User"), now);
         var providerId = new ProviderId("google");
         var providerUserId = new ProviderUserId("subject-1");
         var email = new EmailAddress("user@example.com");
@@ -42,7 +42,7 @@ public sealed class UserTests
     public void LinkExternalIdentity_WhenNew_RaisesExternalIdentityLinkedDomainEvent()
     {
         var now = new DateTimeOffset(2025, 1, 1, 0, 0, 0, TimeSpan.Zero);
-        var user = User.Create(new EmailAddress("user@example.com"), new PersonName("Test User"), true, now);
+        var user = User.Create(new EmailAddress("user@example.com"), new PersonName("Test User"), now);
         user.ClearDomainEvents();
 
         var providerId = new ProviderId("google");
@@ -62,16 +62,15 @@ public sealed class UserTests
     public void UpdateProfile_WhenChanged_RaisesUserProfileUpdatedDomainEvent()
     {
         var now = new DateTimeOffset(2025, 1, 1, 0, 0, 0, TimeSpan.Zero);
-        var user = User.Create(new EmailAddress("user@example.com"), new PersonName("Test User"), false, now);
+        var user = User.Create(new EmailAddress("user@example.com"), new PersonName("Test User"), now);
         user.ClearDomainEvents();
 
-        user.UpdateProfile(new PersonName("Updated User"), true);
+        user.UpdateProfile(new PersonName("Updated User"));
 
         var domainEvent = user.DomainEvents.OfType<UserProfileUpdated>().Single();
         Assert.Multiple(() =>
         {
             Assert.That(domainEvent.UserId, Is.EqualTo(user.Id));
-            Assert.That(domainEvent.EmailVerified, Is.True);
             Assert.That(domainEvent.Name, Is.EqualTo(new PersonName("Updated User")));
         });
     }

@@ -45,7 +45,6 @@ public sealed class UserReadService(IdentityDbContext dbContext) : IUserReadServ
                 x.Email,
                 x.Name,
                 x.Role,
-                x.EmailVerified,
                 x.CreatedAt,
                 Providers = x.ExternalIdentities.Select(e => e.ProviderId).Distinct().ToList(),
                 HasPassword = x.Password != null,
@@ -58,7 +57,6 @@ public sealed class UserReadService(IdentityDbContext dbContext) : IUserReadServ
                 x.Email.Value,
                 x.Name.Value,
                 x.Role,
-                x.EmailVerified,
                 x.CreatedAt,
                 SignInMethods(x.Providers, x.HasPassword)))
             .ToList();

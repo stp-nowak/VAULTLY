@@ -47,7 +47,7 @@ public sealed class EnsureBootstrapAdminHandler(
         if (user is null)
         {
             // Treated as verified: the operator vouches for this address.
-            user = User.Create(email, NameFrom(email), emailVerified: true, now);
+            user = User.Create(email, NameFrom(email), now);
             _userRepository.Add(user);
         }
 

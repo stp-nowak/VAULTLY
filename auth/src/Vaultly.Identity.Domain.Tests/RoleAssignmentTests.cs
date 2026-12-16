@@ -75,7 +75,7 @@ public sealed class RoleAssignmentTests
     }
 
     private static User CreateUser()
-        => User.Create(new EmailAddress("user@example.com"), new PersonName("Test User"), true, Now);
+        => User.Create(new EmailAddress("user@example.com"), new PersonName("Test User"), Now);
 
     private static User CreateAdmin()
     {

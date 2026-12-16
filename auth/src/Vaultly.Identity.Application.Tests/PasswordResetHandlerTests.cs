@@ -101,7 +101,7 @@ public sealed class PasswordResetHandlerTests
     [Test]
     public async Task Request_ForAnAccountWithoutPassword_EmailsALinkToo()
     {
-        KnownUser(User.Create(new EmailAddress("ada@example.com"), new PersonName("Ada"), emailVerified: true, Now));
+        KnownUser(User.Create(new EmailAddress("ada@example.com"), new PersonName("Ada"), Now));
 
         await CreateRequestHandler().Handle(new RequestPasswordResetCommand("ada@example.com", null), CancellationToken.None);
 
@@ -178,7 +178,7 @@ public sealed class PasswordResetHandlerTests
     [Test]
     public async Task Reset_OfAnAccountWithoutPassword_KeepsItsProviderAndAddsAPassword()
     {
-        var user = User.Create(new EmailAddress("ada@example.com"), new PersonName("Ada"), emailVerified: true, Now);
+        var user = User.Create(new EmailAddress("ada@example.com"), new PersonName("Ada"), Now);
         user.LinkExternalIdentity(new ProviderId("google"), new ProviderUserId("google-1"), user.Email, user.Name, Now);
         PendingReset(user);
 

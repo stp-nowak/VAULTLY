@@ -74,7 +74,7 @@ Admin console (`X-CSRF: 1` required; 401 = no SSO session, 403 = not an admin):
 
 - `GET /api/admin/sign-in` — page navigation that signs the browser in and returns to `/admin`.
 - `GET /api/admin/me` → `{ "id", "email", "name", "role": "admin" }` (`domain/console-admin`).
-- `GET /api/admin/users?search=&page=&pageSize=` → `{ "items": [{ "id", "email", "name", "role", "emailVerified",
+- `GET /api/admin/users?search=&page=&pageSize=` → `{ "items": [{ "id", "email", "name", "role",
   "createdAt", "signInMethods": ["google"] }], "total", "page", "pageSize" }` (`domain/user`).
 - `PUT /api/admin/users/{id}/role` with `{ "role": "admin" | "user" }` → 204; 404 unknown user; 409
   `{ "error": "last_admin" }` (`features/assign-user-role`).

@@ -52,7 +52,7 @@ Client-facing flow: `./docs/auth-flow.md`. Login UI guidance: `./web/AGENTS.md`.
 | `GET /api/authorization-requests/{id}` | Login UI data: client name, status, providers, `passwordSignIn`, `captchaSiteKey` |
 | `POST /api/authorization-requests/{id}/password-sign-in` | Email + password sign-in for a pending request (`X-CSRF: 1`, rate-limited per client address); sets the `vaultly_sso` cookie and returns `{ redirectUrl }`, or for a user with two-step verification `{ "twoFactorRequired": true }` with the `vaultly_2fa` cookie; errors `{ error }`: `invalid_credentials`, `weak_password`, `invalid_input`, `request_expired`, `sign_in_method_disabled` (403), 429 |
 | `POST /api/authorization-requests/{id}/registration` | `{ email, captchaToken }` → 202 whether or not the email has an account (`X-CSRF: 1`, rate-limited); emails a registration link, or "you already have an account"; errors `captcha_failed`, `invalid_input`, `request_expired`, `sign_in_method_disabled` (403), 429 |
-| `POST /api/registrations/lookup`, `POST /api/registrations/completion` | `{ token }` → `{ email }`; `{ token, name, password }` → creates the user with a verified email and returns `{ redirectUrl }` with the SSO (and device) cookie, or `{ redirectUrl: null }` when the sign-in it started from is over; errors `registration_link_invalid`, `weak_password`, `invalid_input`, `sign_in_method_disabled` (403), 429 |
+| `POST /api/registrations/lookup`, `POST /api/registrations/completion` | `{ token }` → `{ email }`; `{ token, name, password }` → creates the user and returns `{ redirectUrl }` with the SSO (and device) cookie, or `{ redirectUrl: null }` when the sign-in it started from is over; errors `registration_link_invalid`, `weak_password`, `invalid_input`, `sign_in_method_disabled` (403), 429 |
 | `POST /api/authorization-requests/{id}/two-factor` | Opens the two-factor step (`vaultly_2fa` cookie, `X-CSRF: 1`, rate-limited): a trusted browser gets `{ redirectUrl }` + SSO cookie, otherwise the default method's step starts and `{ methods, defaultMethod, activeMethod, prompt, resendAvailableAt, recoveryCodes }` returns |
 | `POST …/two-factor/methods/{method}`, `…/methods/{method}/resend` | Switch to another of the user's methods (keeps a code already sent) / send a new code; same challenge body |
 | `POST …/two-factor/verify`, `…/two-factor/recovery-code` | `{ code, trustDevice }` → `{ redirectUrl }` + SSO and device cookies; errors `invalid_code`, `challenge_expired` (cookie cleared), `resend_too_soon`, `two_factor_method_not_enabled`, `request_expired`, 429 |
@@ -93,9 +93,9 @@ source (`SignInThrottle`, own table): a browser that signed in with the password
 (`vaultly_device` cookie, hash only, a new token for every newly known browser, never one the request sent), any
 other is told apart by its client address; five in a row pause only that source for 15 minutes, so nobody can lock
 the owner out of their known browser. The client address comes from `X-Forwarded-For` of trusted proxies only
-(`ForwardedHeaders:KnownNetworks`, loopback always). Password accounts created before registration links existed
-may be unverified; when a provider with a verified email later signs in to such an account, its password is removed
-and its sessions ended (the registrant may not own the email).
+(`ForwardedHeaders:KnownNetworks`, loopback always). A user always owns their email: every way to create one proves
+it (a provider that verified it, the emailed registration link, the bootstrap admin from configuration), so users
+have no "email verified" flag and a provider signing in with the same email links to the account.
 
 Registration by emailed link: `/register` takes only the email. A `Registration` aggregate (own table) per emailed
 link stores the email, the authorization request it started from and only the token hash; it is valid for
@@ -103,12 +103,12 @@ link stores the email, the authorization request it started from and only the to
 pending link (a new one cancels the previous; at most one mail per minute per email). Starting one never reveals
 whether the email has an account: such an email gets "you already have an account" with sign-in and reset links, and
 a `Registration` is stored all the same (completing it fails because the email is taken). Completing it creates the
-user with a verified email and signs it in to the stored request while that is still pending.
+user and signs it in to the stored request while that is still pending.
 
 Password reset: a `PasswordReset` aggregate (own table) per emailed link stores only the token hash; it is valid for
 `Identity:PasswordResetTtlMinutes` (30), works once, and a user has at most one pending link (a new one cancels the
 previous; at most one mail per minute per account). Requesting one never reveals whether the account exists. Using it
-sets the password (also a first one for a provider-only account), verifies the email, clears paused sign-in sources and ends
+sets the password (also a first one for a provider-only account), clears paused sign-in sources and ends
 every session. The email also links to cancelling the link (`/cancel-password-reset`, cancels only on a button press
 because mail scanners open links). Emails go through `IEmailQueue`: an in-memory queue drained by a background
 service that sends over SMTP (`Smtp:*`, empty host = not sent, logged), so requests never wait for the mail server.

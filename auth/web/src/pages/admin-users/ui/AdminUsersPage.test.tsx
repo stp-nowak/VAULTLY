@@ -10,7 +10,6 @@ import { AdminUsersPage } from './AdminUsersPage';
 const ada = {
   createdAt: '2026-11-20T08:15:00Z',
   email: 'ada@example.com',
-  emailVerified: true,
   id: 'u-1',
   name: 'Ada Lovelace',
   role: 'admin',

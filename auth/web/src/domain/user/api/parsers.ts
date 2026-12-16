@@ -48,7 +48,6 @@ function parseUser(value: unknown): UserSummary {
   return {
     createdAt: readString(record, 'createdAt'),
     email: readString(record, 'email'),
-    emailVerified: record.emailVerified === true,
     id: readString(record, 'id'),
     name: readString(record, 'name'),
     role,
