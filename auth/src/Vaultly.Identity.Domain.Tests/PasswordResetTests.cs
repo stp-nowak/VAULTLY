@@ -117,7 +117,9 @@ public sealed class PasswordResetTests
     [Test]
     public void UserResetPassword_SetsThePasswordAndVerifiesTheEmail()
     {
-        var user = User.RegisterWithPassword(new EmailAddress("ada@example.com"), new PersonName("Ada"), new PasswordHash("old"), Now);
+        var user = User.Create(new EmailAddress("ada@example.com"), new PersonName("Ada"), emailVerified: false, Now);
+        user.SetPassword(new PasswordHash("old"), Now);
+        user.ClearDomainEvents();
 
         user.ResetPassword(new PasswordHash("new"), Now.AddDays(1));
 

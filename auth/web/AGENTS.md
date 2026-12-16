@@ -13,7 +13,8 @@
 | URL | Page | What it shows |
 |---|---|---|
 | `/login?request=<id>` | `pages/login` | Loads the authorization request; `pending` → "Sign in to {clientName}" + one "Continue with {name}" button per provider (full-page navigation to `startUrl`). Missing `request`, 404, `expired` or `completed` → "This sign-in link is no longer valid…". Loading → "Loading…"; network/5xx → "We couldn't load the sign-in page…". |
-| `/register?request=<id>` | `pages/register` | "Create your {clientName} account": name, email and password plus a Cloudflare Turnstile check (`features/register-with-password`, `TurnstileWidget`; "Create account" stays disabled until it is solved and the check resets after every failed attempt), link back to sign-in. Notices as on `/login`; password sign-in switched off → "not available". |
+| `/register?request=<id>` | `pages/register` | "Create your {clientName} account": email plus a Cloudflare Turnstile check (`features/start-registration`, `TurnstileWidget`; "Continue" stays disabled until it is solved and the check resets after every failed attempt), then always "We've sent a link to {email}…" (never reveals whether the email has an account); link back to sign-in. Notices as on `/login`; password sign-in switched off → "not available". |
+| `/complete-registration?token=<t>` | `pages/complete-registration` | Lands from the registration email: looks the link up (`domain/registration`), then "Finish creating your account": the email (read-only), name and password (`features/complete-registration`); success → the browser leaves for the app, or "Your account is ready. Go back to the app and sign in." when the sign-in is over. No token or a link that no longer works → "This link is no longer valid…". |
 | `/two-factor?request=<id>` | `pages/two-factor` | "Two-step verification" after the password form (`twoFactorRequired`) or a provider callback: opens the challenge once (`POST …/two-factor`; a trusted browser leaves for the app right away), then `features/verify-two-factor`: the default method's code ("Enter the 6-digit code from your authenticator app." / "We sent a code to a***@…" with a resend countdown), "Trust this device for 30 days", "Use a different method" (other methods, recovery code; only when there is something to switch to). Expired or locked → "Sign in again" + back to `/login`. Screens follow the prompt `kind`, never the method; method names come from `domain/authorization-request` `twoFactorMethods.<method>`. |
 | `/forgot-password?request=<id>` | `pages/forgot-password` | "Forgot your password?": email form (`features/request-password-reset`); afterwards always "If an account with that email exists, we've sent it a link…" (never reveals whether it exists). "Back to sign in" when there is a `request`. Linked from `/login` below the password form. |
 | `/reset-password?token=<t>&request=<id>` | `pages/reset-password` | Lands from the reset email: new password form (`features/reset-password`), then "Your password was changed…" + "Sign in" (`/login?request=<id>`) or "Go back to the app and sign in." No `token` → "not valid" + link to ask again. |
@@ -44,10 +45,14 @@ ids such as `8e10` into numbers.
   allowed if a Content-Security-Policy is ever added.
 - `passwordSignIn`: `/login` then shows the email and password form (`features/sign-in-with-password`) and a link to
   `/register`. A pending request without providers and without `passwordSignIn` shows "Signing in is not available".
-- `POST /api/authorization-requests/{id}/password-sign-in` `{ email, password }` and `…/registration`
-  `{ name, email, password, captchaToken }` → `{ redirectUrl }` (absolute http(s), checked by `parseSignInResponse`; the browser
-  navigates there). Errors `{ error }` are mapped to messages per feature (`signInFailureOf`); a failed sign-in never
-  says whether the account exists.
+- `POST /api/authorization-requests/{id}/password-sign-in` `{ email, password }` → `{ redirectUrl }` (absolute
+  http(s), checked by `parseSignInResponse`; the browser navigates there). Errors `{ error }` are mapped to messages
+  per feature (`signInFailureOf`); a failed sign-in never says whether the account exists.
+- Registration: `POST /api/authorization-requests/{id}/registration` `{ email, captchaToken }` → 202 (same for an
+  email that has an account); `POST /api/registrations/lookup` `{ token }` → `{ email }` (400
+  `registration_link_invalid` → `null` data); `POST /api/registrations/completion` `{ token, name, password }` →
+  `{ redirectUrl }` or `{ redirectUrl: null }`, errors `registration_link_invalid`, `weak_password`, `invalid_input`,
+  `sign_in_method_disabled`. The token is handled like the reset token below.
 - `startUrl` must be a same-origin path (`/…`); anything else is rejected by the parser.
 - Two-step verification (`domain/authorization-request/api/twoFactorApi.ts`, parsers drop methods this UI does not
   know): `POST …/password-sign-in` may answer `{ "twoFactorRequired": true }` (the form goes to `/two-factor`);
@@ -107,7 +112,10 @@ Admin console (`X-CSRF: 1` required; 401 = no SSO session, 403 = not an admin):
     `domain/sign-in-settings` ↔ the SignInSettings aggregate.
   - `features/toggle-sign-in-method` — the sign-in method switch.
   - `features/sign-in-with-provider` — the provider buttons (user action).
-  - `features/sign-in-with-password`, `features/register-with-password` — the email and password forms.
+  - `domain/registration` ↔ the Registration aggregate (the emailed link that creates an account): lookup and its
+    query options.
+  - `features/sign-in-with-password` — the email and password form; `features/start-registration` — the email and
+    CAPTCHA form of `/register`; `features/complete-registration` — name and password from the emailed link.
   - `features/verify-two-factor` — the code form of two-step verification, method choice and recovery codes.
   - `features/request-password-reset`, `features/reset-password`, `features/cancel-password-reset` — the password
     reset forms. Password length limits: `minPasswordLength`/`maxPasswordLength` in `shared/lib`.

@@ -8,6 +8,7 @@ using Vaultly.Core.Persistence;
 using Vaultly.Identity.Application.Email;
 using Vaultly.Identity.Application.Features.Authorization.GetAuthorizationRequest;
 using Vaultly.Identity.Application.Features.ExternalLogin;
+using Vaultly.Identity.Application.Features.Registrations.GetRegistration;
 using Vaultly.Identity.Application.Features.Sessions.GetSessions;
 using Vaultly.Identity.Application.Features.SignInMethods;
 using Vaultly.Identity.Application.Features.TwoFactorSettings.GetTwoFactorStatus;
@@ -18,6 +19,7 @@ using Vaultly.Identity.Domain.AuthorizationRequests;
 using Vaultly.Identity.Domain.KnownDevices;
 using Vaultly.Identity.Domain.OAuthStates;
 using Vaultly.Identity.Domain.PasswordResets;
+using Vaultly.Identity.Domain.Registrations;
 using Vaultly.Identity.Domain.Sessions;
 using Vaultly.Identity.Domain.SignInMethods;
 using Vaultly.Identity.Domain.SignInThrottles;
@@ -33,6 +35,7 @@ using Vaultly.Identity.Infrastructure.KnownDevices;
 using Vaultly.Identity.Infrastructure.OAuthStates;
 using Vaultly.Identity.Infrastructure.PasswordResets;
 using Vaultly.Identity.Infrastructure.Persistence;
+using Vaultly.Identity.Infrastructure.Registrations;
 using Vaultly.Identity.Infrastructure.Security;
 using Vaultly.Identity.Infrastructure.Sessions;
 using Vaultly.Identity.Infrastructure.SignInMethods;
@@ -63,6 +66,7 @@ public static class DependencyInjection
         services.AddScoped<IOAuthStateRepository, OAuthStateRepository>();
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<IPasswordResetRepository, PasswordResetRepository>();
+        services.AddScoped<IRegistrationRepository, RegistrationRepository>();
         services.AddScoped<IKnownDeviceRepository, KnownDeviceRepository>();
         services.AddScoped<ISignInThrottleRepository, SignInThrottleRepository>();
         services.AddScoped<ITwoFactorChallengeRepository, TwoFactorChallengeRepository>();
@@ -79,6 +83,7 @@ public static class DependencyInjection
         services.AddScoped<IUserReadService, UserReadService>();
         services.AddScoped<ISignInSettingsReadService, SignInSettingsReadService>();
         services.AddScoped<ITwoFactorStatusReadService, TwoFactorStatusReadService>();
+        services.AddScoped<IRegistrationReadService, RegistrationReadService>();
 
         services.AddScoped<IExternalOAuthProvider, GoogleOAuthClient>();
 

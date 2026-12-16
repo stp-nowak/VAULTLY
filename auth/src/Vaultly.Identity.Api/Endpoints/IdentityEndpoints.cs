@@ -9,6 +9,7 @@ public static class IdentityEndpoints
         => app
             .MapOAuthEndpoints()
             .MapPasswordEndpoints()
+            .MapRegistrationEndpoints()
             .MapTwoFactorSignInEndpoints()
             .MapAdminEndpoints()
             .MapSessionEndpoints()

@@ -5,7 +5,6 @@ public enum ApiError
 {
     CsrfHeaderMissing,
     InvalidCredentials,
-    EmailTaken,
     WeakPassword,
     InvalidInput,
     RequestExpired,
@@ -13,6 +12,7 @@ public enum ApiError
     LastAdmin,
     LastSignInMethod,
     ResetLinkInvalid,
+    RegistrationLinkInvalid,
     CaptchaFailed,
     InvalidCode,
     ChallengeExpired,

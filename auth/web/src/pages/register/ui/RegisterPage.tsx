@@ -9,7 +9,7 @@ import {
   resolveSignInState,
   type SignInNotice,
 } from '@/domain/authorization-request';
-import { RegistrationForm } from '@/features/register-with-password';
+import { StartRegistrationForm } from '@/features/start-registration';
 
 const registerRoute = getRouteApi('/register');
 
@@ -23,7 +23,7 @@ const notices: Record<SignInNotice, { key: NoticeKey; tone: StatusTone }> = {
   unavailable: { key: 'notices.unavailable', tone: 'error' },
 };
 
-/** Creates an account with email and password while signing in to the app that sent the browser here. */
+/** Starts creating an account with email and password while signing in to the app that sent the browser here. */
 export function RegisterPage() {
   const { t } = useTranslation(['pages/register', 'domain/authorization-request', 'common']);
   const { request: requestId } = registerRoute.useSearch();
@@ -44,7 +44,7 @@ export function RegisterPage() {
         </h1>
         {request !== null && (
           <>
-            <RegistrationForm captchaSiteKey={request.captchaSiteKey} requestId={request.id} />
+            <StartRegistrationForm captchaSiteKey={request.captchaSiteKey} requestId={request.id} />
             <p className="text-center text-sm text-muted">
               <Trans
                 components={{

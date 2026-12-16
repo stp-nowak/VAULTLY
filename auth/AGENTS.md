@@ -50,7 +50,9 @@ Client-facing flow: `./docs/auth-flow.md`. Login UI guidance: `./web/AGENTS.md`.
 |---|---|
 | `GET /authorize` | Authorization code + PKCE (S256 only, `state` required). Silent sign-in with an active SSO cookie, otherwise redirect to the login UI `/login?request=<id>` |
 | `GET /api/authorization-requests/{id}` | Login UI data: client name, status, providers, `passwordSignIn`, `captchaSiteKey` |
-| `POST /api/authorization-requests/{id}/password-sign-in`, `…/registration` | Email + password sign-in / account creation for a pending request (`X-CSRF: 1`, rate-limited per client address; registration also needs `captchaToken`); sets the `vaultly_sso` cookie and returns `{ redirectUrl }`, or for a user with two-step verification `{ "twoFactorRequired": true }` with the `vaultly_2fa` cookie; errors `{ error }`: `invalid_credentials`, `email_taken` (409), `captcha_failed`, `weak_password`, `invalid_input`, `request_expired`, `sign_in_method_disabled` (403), 429 |
+| `POST /api/authorization-requests/{id}/password-sign-in` | Email + password sign-in for a pending request (`X-CSRF: 1`, rate-limited per client address); sets the `vaultly_sso` cookie and returns `{ redirectUrl }`, or for a user with two-step verification `{ "twoFactorRequired": true }` with the `vaultly_2fa` cookie; errors `{ error }`: `invalid_credentials`, `weak_password`, `invalid_input`, `request_expired`, `sign_in_method_disabled` (403), 429 |
+| `POST /api/authorization-requests/{id}/registration` | `{ email, captchaToken }` → 202 whether or not the email has an account (`X-CSRF: 1`, rate-limited); emails a registration link, or "you already have an account"; errors `captcha_failed`, `invalid_input`, `request_expired`, `sign_in_method_disabled` (403), 429 |
+| `POST /api/registrations/lookup`, `POST /api/registrations/completion` | `{ token }` → `{ email }`; `{ token, name, password }` → creates the user with a verified email and returns `{ redirectUrl }` with the SSO (and device) cookie, or `{ redirectUrl: null }` when the sign-in it started from is over; errors `registration_link_invalid`, `weak_password`, `invalid_input`, `sign_in_method_disabled` (403), 429 |
 | `POST /api/authorization-requests/{id}/two-factor` | Opens the two-factor step (`vaultly_2fa` cookie, `X-CSRF: 1`, rate-limited): a trusted browser gets `{ redirectUrl }` + SSO cookie, otherwise the default method's step starts and `{ methods, defaultMethod, activeMethod, prompt, resendAvailableAt, recoveryCodes }` returns |
 | `POST …/two-factor/methods/{method}`, `…/methods/{method}/resend` | Switch to another of the user's methods (keeps a code already sent) / send a new code; same challenge body |
 | `POST …/two-factor/verify`, `…/two-factor/recovery-code` | `{ code, trustDevice }` → `{ redirectUrl }` + SSO and device cookies; errors `invalid_code`, `challenge_expired` (cookie cleared), `resend_too_soon`, `two_factor_method_not_enabled`, `request_expired`, 429 |
@@ -91,9 +93,17 @@ source (`SignInThrottle`, own table): a browser that signed in with the password
 (`vaultly_device` cookie, hash only, a new token for every newly known browser, never one the request sent), any
 other is told apart by its client address; five in a row pause only that source for 15 minutes, so nobody can lock
 the owner out of their known browser. The client address comes from `X-Forwarded-For` of trusted proxies only
-(`ForwardedHeaders:KnownNetworks`, loopback always). Accounts created with a password are unverified; when a
-provider with a verified email later signs in to such an account, its password is removed and its sessions ended
-(the registrant may not own the email).
+(`ForwardedHeaders:KnownNetworks`, loopback always). Password accounts created before registration links existed
+may be unverified; when a provider with a verified email later signs in to such an account, its password is removed
+and its sessions ended (the registrant may not own the email).
+
+Registration by emailed link: `/register` takes only the email. A `Registration` aggregate (own table) per emailed
+link stores the email, the authorization request it started from and only the token hash; it is valid for
+`Identity:RegistrationTtlMinutes` (30) and keeps that request open as long, works once, and an email has at most one
+pending link (a new one cancels the previous; at most one mail per minute per email). Starting one never reveals
+whether the email has an account: such an email gets "you already have an account" with sign-in and reset links, and
+a `Registration` is stored all the same (completing it fails because the email is taken). Completing it creates the
+user with a verified email and signs it in to the stored request while that is still pending.
 
 Password reset: a `PasswordReset` aggregate (own table) per emailed link stores only the token hash; it is valid for
 `Identity:PasswordResetTtlMinutes` (30), works once, and a user has at most one pending link (a new one cancels the
@@ -145,6 +155,7 @@ auth/
     │   ├── OAuthStates/                    #   OAuthState, CodeVerifier, Nonce
     │   ├── SignInMethods/                  #   SignInSettings, SignInMethod, ProviderId
     │   ├── PasswordResets/                 #   PasswordReset (emailed reset link, token hash only)
+    │   ├── Registrations/                  #   Registration (emailed link that creates an account, token hash only)
     │   ├── KnownDevices/                   #   KnownDevice (browser that signed in with the password, cookie hash,
     │   │                                   #   trusted to skip two-step verification until)
     │   ├── TwoFactorChallenges/            #   TwoFactorChallenge (second step of one sign-in, steps per method)
@@ -156,8 +167,9 @@ auth/
     │   ├── Features/<Area>/<UseCase>/      #   Handler.cs + Command.cs or Query.cs (+ its DTOs):
     │   │                                   #   Authorization: StartAuthorization, GetAuthorizationRequest, ExchangeAuthCode,
     │   │                                   #     StartConsoleSignIn; ExternalLogin: StartExternalLogin, HandleOAuthCallback;
-    │   │                                   #   Passwords: SignInWithPassword, RegisterWithPassword, RequestPasswordReset,
-    │   │                                   #     ResetPassword, CancelPasswordReset; Sessions: GetSessions,
+    │   │                                   #   Passwords: SignInWithPassword, RequestPasswordReset,
+    │   │                                   #     ResetPassword, CancelPasswordReset; Registrations: StartRegistration,
+    │   │                                   #     GetRegistration, CompleteRegistration; Sessions: GetSessions,
     │   │                                   #     RefreshSession, RevokeSession, RevokeToken, EndSession; Users: GetUsers,
     │   │                                   #     GetConsoleUser, AssignUserRole, EnsureBootstrapAdmin; SignInMethods:
     │   │                                   #     GetSignInSettings, SetSignInMethodEnabled; TwoFactorSignIn: the
@@ -175,14 +187,14 @@ auth/
     │   ├── Models/  Options/  Common/       #   Models: results shared across areas (TokenResult, AuthCallbackResult);
     │   │                                   #   Common: ClientRegistry, OAuthProtocolException (RFC 6749 errors)
     ├── Vaultly.Identity.Infrastructure/    # by the Domain's concepts: Users/, Sessions/, AuthorizationRequests/,
-    │                                       #   OAuthStates/, SignInMethods/, PasswordResets/, KnownDevices/,
+    │                                       #   OAuthStates/, SignInMethods/, PasswordResets/, Registrations/, KnownDevices/,
     │                                       #   SignInThrottles/, TwoFactorChallenges/ (repository, read service, EF configuration);
     │                                       #   TwoFactor/ (AuthenticatorProvider, TOTP);
     │                                       #   Email/ (SMTP via MailKit, queue, background sender);
     │                                       #   ExternalLogin/ (Google client + options), Security/ (tokens, JWT,
     │                                       #   passwords); Persistence/ (DbContext, migrations)
     ├── Vaultly.Identity.Api/               # Minimal API → ISender; Program.cs is only the composition root
-    │   ├── Endpoints/                      #   one static class per area with Map<Area>Endpoints (OAuth, Password,
+    │   ├── Endpoints/                      #   one static class per area with Map<Area>Endpoints (OAuth, Password, Registration,
     │   │                                   #   TwoFactorSignIn, TwoFactorSettings, Admin, Session, Discovery);
     │   │                                   #   IdentityEndpoints maps them all
     │   ├── Contracts/                      #   wire-only types of the login UI API: ApiError, SignInErrorCode
@@ -226,7 +238,7 @@ auth/
 
 ## Logging and Security
 - Log with Serilog.
-- Never log raw auth codes, refresh tokens, password reset tokens or links (email bodies), cookie values, OAuth client
+- Never log raw auth codes, refresh tokens, password reset or registration tokens or links (email bodies), cookie values, OAuth client
   secrets, `Smtp:Password`, `Captcha:SecretKey`, CAPTCHA tokens, two-factor codes, recovery codes, authenticator
   secrets or any provider state, the Data Protection key ring, or `Identity:JwtPrivateKeyPem` contents from
   configuration. Email subjects are logged, so they never carry a code.

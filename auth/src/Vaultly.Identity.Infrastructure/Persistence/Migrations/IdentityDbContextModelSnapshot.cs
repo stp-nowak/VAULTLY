@@ -17,7 +17,7 @@ partial class IdentityDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261129154116_AddTwoFactorSettings";
+    public override string LastMigrationId => "20261216185605_AddRegistrations";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -183,6 +183,46 @@ partial class IdentityDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("UserId", "IssuedAt");
 
                 b.ToTable("PasswordResets");
+            });
+
+        modelBuilder.Entity("Vaultly.Identity.Domain.Registrations.Registration", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("AuthorizationRequestId")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset?>("CancelledAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTimeOffset?>("CompletedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Email")
+                    .IsRequired()
+                    .HasMaxLength(320)
+                    .HasColumnType("character varying(320)");
+
+                b.Property<DateTimeOffset>("ExpiresAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTimeOffset>("IssuedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("TokenHash")
+                    .IsRequired()
+                    .HasMaxLength(128)
+                    .HasColumnType("character varying(128)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("TokenHash")
+                    .IsUnique();
+
+                b.HasIndex("Email", "IssuedAt");
+
+                b.ToTable("Registrations");
             });
 
         modelBuilder.Entity("Vaultly.Identity.Domain.Sessions.AuthCodes.AuthCode", b =>

@@ -48,7 +48,7 @@ flowchart LR
 | Web SPA | `web/src/web` | The app and its public landing page. Calls only same-origin `/api/*`. No sign-in screen, no tokens; sign-in starts only when the user clicks "Log in". |
 | Web API (BFF) | `web/src/api` | Confidential OIDC client `vaultly-web`. Owns the browser session, stores tokens in Redis, forwards API calls to the gateway with the access token. |
 | Auth service | `auth/src` | OAuth 2.0 / OIDC authorization server: `/authorize`, `/token`, `/revoke`, `/logout`, SSO session, JWT signing. |
-| Auth UI | `auth/web` | The auth service's own login pages (`/login`, `/register`, `/forgot-password`, `/reset-password`, `/cancel-password-reset`, `/error`, `/logged-out`) and admin console (`/admin`), hosted by their own web server, which proxies the auth API paths. |
+| Auth UI | `auth/web` | The auth service's own login pages (`/login`, `/register`, `/complete-registration`, `/forgot-password`, `/reset-password`, `/cancel-password-reset`, `/error`, `/logged-out`) and admin console (`/admin`), hosted by their own web server, which proxies the auth API paths. |
 | Google | – | Identity provider used by the auth service. |
 | API gateway | `gateway/` | Single entry to the domain services: validates the auth service's access tokens, routes by path, replaces the access token with a short-lived internal token for the one service it calls. |
 | Domain services | one folder each | Business APIs; accept only internal tokens the gateway issued for them (`Vaultly.Core.Authentication`). |
@@ -302,8 +302,8 @@ enabled method cannot be switched off (`409 last_sign_in_method`), so nobody can
 ## 6. Email and password
 
 Email and password is built into the Identity service (always configured; admins can switch it off like any method).
-The login page shows the form below the providers and links to `/register`; both post to the Identity API from the
-login UI, which then navigates to the returned URL.
+The login page shows the form below the providers and links to `/register`. The sign-in form posts to the Identity
+API from the login UI, which then navigates to the returned URL.
 
 ```mermaid
 sequenceDiagram
@@ -312,11 +312,40 @@ sequenceDiagram
     participant UI as Auth UI
     participant A as Auth service
 
-    U->>UI: /login?request=id (or /register?request=id)
-    UI->>A: POST /api/authorization-requests/id/password-sign-in<br/>(or /registration) X-CSRF: 1, email + password
-    Note over A: request must be pending, password sign-in enabled<br/>verify (or create) the user, start Session (amr password)<br/>issue AuthCode for a client, or nothing for the console
+    U->>UI: /login?request=id
+    UI->>A: POST /api/authorization-requests/id/password-sign-in<br/>X-CSRF: 1, email + password
+    Note over A: request must be pending, password sign-in enabled<br/>verify the user, start Session (amr password)<br/>issue AuthCode for a client, or nothing for the console
     A-->>UI: 200 redirectUrl, Set-Cookie vaultly_sso
     UI->>U: full-page navigation to redirectUrl<br/>(client callback with code + state, or /admin)
+```
+
+**Registration proves the email first.** `/register` asks only for the email; the account is created from the link
+the Identity service emails to it, so every password account owns its email and nobody can create one for someone
+else's address.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as User
+    participant UI as Auth UI
+    participant A as Auth service
+    participant M as Mail server
+
+    U->>UI: /register?request=id, enters email, solves CAPTCHA
+    UI->>A: POST /api/authorization-requests/id/registration<br/>X-CSRF: 1, email + captchaToken
+    Note over A: CAPTCHA, request pending, no link for this email in the last minute:<br/>cancel the previous link, store Registration (email, request id,<br/>hash of a random token, 30 min), keep the request open as long
+    A-->>UI: 202 (the same when the email already has an account)
+    UI-->>U: "We've sent a link to …"
+    A->>M: SMTP in the background: the link, or "you already have an account" with sign-in and reset links
+    M-->>U: email
+    U->>UI: /complete-registration?token=t
+    UI->>A: POST /api/registrations/lookup (X-CSRF: 1) token
+    A-->>UI: 200 email (400 registration_link_invalid)
+    U->>UI: name + password
+    UI->>A: POST /api/registrations/completion (X-CSRF: 1) token, name, password
+    Note over A: link pending, email still free: mark it used, create the user<br/>with a verified email; while its sign-in is pending, start Session
+    A-->>UI: 200 redirectUrl + Set-Cookie vaultly_sso<br/>(redirectUrl null when the sign-in is over)
+    UI->>U: full-page navigation to redirectUrl, or "Go back to the app and sign in"
 ```
 
 - Passwords are 12–128 characters, hashed with ASP.NET Core Identity's `PasswordHasher` (PBKDF2, per-password salt,
@@ -329,7 +358,7 @@ sequenceDiagram
   clears its count. Someone guessing from their own address or browser can never pause the owner's known browser.
   A new device token is issued for every newly known browser, never adopted from the request, so a planted cookie cannot
   make someone else's guesses count against the owner's device. A password reset clears every paused source.
-- Both endpoints are also rate-limited per client address (20 per minute). The client address comes from
+- Sign-in and every registration and reset endpoint are also rate-limited per client address (20 per minute). The client address comes from
   `X-Forwarded-For` of the trusted proxies (`ForwardedHeaders:KnownNetworks`; loopback always), so behind the login
   UI's nginx or Vite proxy it is the browser's, not the proxy's.
 - Registration needs a solved **CAPTCHA** (Cloudflare Turnstile). The login UI renders the widget with the site key
@@ -337,10 +366,18 @@ sequenceDiagram
   service checks it with Cloudflare (`siteverify`, with the client address) before anything else and answers
   `400 captcha_failed` when it is missing, used or not solved, or when Cloudflare cannot be reached (fail closed).
   Tokens work once, so the UI resets the widget after every failed attempt.
-- Registration rejects an email that already has an account (`409 email_taken`). Accounts created with a password are
-  **unverified** (there is no email verification yet). If someone later signs in with a provider that verified the
-  same email, the Identity service removes the password from that account and ends its sessions before linking the
-  provider, because whoever registered it may not own the email.
+- **No account enumeration through registration:** starting one answers 202 for every well-formed email. An email
+  that already has an account gets a mail saying so (with links to sign in and to reset the password) instead of a
+  registration link; its `Registration` is stored all the same (its link never works), so both cases share the limit
+  of one mail per minute per email.
+- **The link** works like a reset link: a 256-bit random token, only its SHA-256 hash stored (`Registrations` table),
+  once, for `Identity:RegistrationTtlMinutes` (30), only the newest link of an email valid. It is bound to the sign-in
+  it started from, which stays open as long, so finishing the registration signs the new account in to that app. When
+  that sign-in is over (completed elsewhere), the account is still created and the page says to sign in from the app.
+  A link whose email got an account meanwhile (e.g. through Google) answers `registration_link_invalid`.
+- Accounts registered with a password before registration links existed may be **unverified**. If someone signs in
+  with a provider that verified the same email, the Identity service removes the password from such an account and
+  ends its sessions before linking the provider, because whoever registered it may not own the email.
 
 ## 7. Password reset
 
@@ -376,8 +413,7 @@ sequenceDiagram
 
 - **No account enumeration through the reset form:** every well-formed email gets 202 and the same message; unknown
   emails send nothing. The mail is sent by a background service, so the response time does not depend on SMTP.
-  (Registration still answers `email_taken`, so the reset form adds no new way to learn which accounts exist, and no
-  further timing equalisation is done.)
+  Registration answers the same way for existing and new emails, so neither form tells which accounts exist.
 - **The link:** a 256-bit random token; only its SHA-256 hash is stored, in its own `PasswordResets` table. It works
   once, for 30 minutes, and only the newest link of a user is valid. At most one mail per minute per account, plus the
   per-address rate limit of the password endpoints.
@@ -530,7 +566,7 @@ stateDiagram-v2
 | Password guessing | 5 wrong passwords in a row pause that source (known device or client address) for 15 min; per-address rate limit on the password endpoints | `SignInThrottle`, `SignInWithPasswordHandler`, `PasswordEndpoints` |
 | Locking the owner out by guessing wrong on purpose | Failures count per source: a known device (`vaultly_device` cookie) is never paused by failures from elsewhere; device tokens are always issued, never adopted | `KnownDevice`, `DeviceRecognition`, `DeviceCookie` |
 | Spoofed client address | `X-Forwarded-For` is honoured only from configured proxy networks (and loopback) | `TrustedProxies`, `UseForwardedHeaders` |
-| Bots creating accounts | Cloudflare Turnstile token checked server-side before registration, fail closed; per-address rate limit | `ICaptchaVerifier`, `TurnstileCaptchaVerifier`, `RegisterWithPasswordHandler` |
+| Bots creating accounts | Cloudflare Turnstile token checked server-side before a registration link is sent, fail closed; per-address rate limit; one mail per minute per email | `ICaptchaVerifier`, `TurnstileCaptchaVerifier`, `StartRegistrationHandler` |
 | Stolen password | Optional two-step verification (authenticator, email code, recovery codes) before any session exists; 5 wrong codes lock the challenge | `SignInGate`, `TwoFactorChallenge`, `ITwoFactorMethodProvider` |
 | Replayed or guessed second-factor codes | TOTP time step remembered per credential; codes compared in constant time; 10-minute challenge bound to the browser by a cookie hash | `AuthenticatorProvider`, `OneTimeCodes`, `TwoFactorChallengeCookie` |
 | Second-factor secrets leaking from the database | Provider state encrypted with Data Protection; recovery codes hashed | `DataProtectionSecretProtector`, `User.RecoveryCodes` |
@@ -540,7 +576,7 @@ stateDiagram-v2
 | Account enumeration or mail flooding through password reset | Same 202 and message for every email; mail sent in the background; one mail per minute per account; per-address rate limit | `RequestPasswordResetHandler`, `PasswordReset.AllowsAnotherAt`, `PasswordEndpoints` |
 | Reset token leaking from the browser | Token sent to the API only in a POST body, no referrer; single-use and short-lived, so the copy left in the address bar and history expires with it; email bodies never logged | `index.html`, `nginx.conf.template`, `EmailMessage.ToString` |
 | Login CSRF on the password endpoints | `X-CSRF: 1` required; no CORS | `CsrfHeaderFilter` |
-| Pre-registering someone else's email | Unverified password accounts lose their password and sessions when a provider proves who owns the email | `User.SecureWithVerifiedEmail`, `HandleOAuthCallbackHandler` |
+| Pre-registering someone else's email | Password accounts are created only from a link emailed to the address; older unverified password accounts lose their password and sessions when a provider proves who owns the email | `Registration`, `CompleteRegistrationHandler`, `User.SecureWithVerifiedEmail`, `HandleOAuthCallbackHandler` |
 | Login CSRF / forged callback | `state` bound to the encrypted `vaultly-login` cookie, compared in constant time | `AuthEndpoints.CallbackAsync` |
 | Intercepted authorization code | PKCE S256, code bound to client + redirect URI, client secret at `/token`, single use, burned on failure | `Session.ConsumeAuthCode`, `CodeChallenge` |
 | Open redirect | Clients and redirect/post-logout URIs registered per client; invalid ones are never redirected; `returnUrl` must be a local path in the SPA and in the BFF | `ClientRegistry`, `StartAuthorizationHandler`, `SanitizeReturnUrl`, `readLocalPath` |
@@ -576,6 +612,7 @@ stateDiagram-v2
 | `Identity:AuthorizationRequestTtlMinutes` | auth | 10 | |
 | `Identity:SsoSessionTtlHours` | auth | 12 | |
 | `Identity:PasswordResetTtlMinutes` | auth | 30 | How long an emailed reset link works |
+| `Identity:RegistrationTtlMinutes` | auth | 30 | How long an emailed registration link works; its sign-in stays open as long |
 | `Identity:TwoFactorChallengeTtlMinutes` | auth | 10 | How long a two-factor step works (and its emailed code): of a sign-in, of turning a method on, of confirming a change in Settings |
 | `Identity:TwoFactorTrustDays` | auth | 30 | How long a trusted browser skips two-step verification |
 | `ForwardedHeaders:KnownNetworks` | auth | empty (loopback only) | Proxy networks (CIDR) whose `X-Forwarded-For` gives the client address for throttles and rate limits. Docker: `172.16.0.0/12` (the Compose network of the login UI's nginx) |
@@ -622,7 +659,7 @@ its API share one origin for cookies.
 | Auth HTTP endpoints | `auth/src/Vaultly.Identity.Api/Api/OAuthEndpoints.cs`, `AdminEndpoints.cs` (admin console) |
 | Auth use cases (CQRS) | `auth/src/Vaultly.Identity.Application/Features/<Area>/<UseCase>/` |
 | Auth domain rules | `AuthorizationRequest`, `Session`, `AuthCode`, `CodeChallenge` in `auth/src/Vaultly.Identity.Domain` |
-| Login UI | `auth/web/src/pages/{login,register,sign-in-error,logged-out}`, `auth/web/src/features/{sign-in-with-provider,sign-in-with-password,register-with-password}` |
+| Login UI | `auth/web/src/pages/{login,register,complete-registration,sign-in-error,logged-out}`, `auth/web/src/features/{sign-in-with-provider,sign-in-with-password,start-registration,complete-registration}`, `auth/web/src/domain/registration` |
 | Password reset | `auth/src/Vaultly.Identity.Domain/PasswordResets/`, `Features/Passwords/{RequestPasswordReset,ResetPassword,CancelPasswordReset}`, `Infrastructure/Email/`; UI `auth/web/src/pages/{forgot-password,reset-password,cancel-password-reset}` |
-| Password sign-in and registration | `auth/src/Vaultly.Identity.Api/Api/PasswordEndpoints.cs`, `Features/Passwords/{SignInWithPassword,RegisterWithPassword}` |
+| Password sign-in and registration | `auth/src/Vaultly.Identity.Api/Endpoints/{PasswordEndpoints,RegistrationEndpoints}.cs`, `Features/Passwords/SignInWithPassword`, `Features/Registrations/{StartRegistration,GetRegistration,CompleteRegistration}`, `Domain/Registrations` |
 | Admin console | `auth/web/src/pages/{admin-console,admin-users,admin-sign-in-methods}`, `auth/web/src/features/{assign-user-role,toggle-sign-in-method}` |
