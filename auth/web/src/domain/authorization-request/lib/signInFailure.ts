@@ -4,11 +4,11 @@ import { HttpError } from '@/shared/api';
 export type SignInFailure =
   | 'captcha_failed'
   | 'challenge_expired'
-  | 'email_taken'
   | 'invalid_code'
   | 'invalid_credentials'
   | 'invalid_input'
   | 'rate_limited'
+  | 'registration_link_invalid'
   | 'request_expired'
   | 'resend_too_soon'
   | 'reset_link_invalid'
@@ -20,10 +20,10 @@ export type SignInFailure =
 const knownFailures: readonly SignInFailure[] = [
   'captcha_failed',
   'challenge_expired',
-  'email_taken',
   'invalid_code',
   'invalid_credentials',
   'invalid_input',
+  'registration_link_invalid',
   'request_expired',
   'resend_too_soon',
   'reset_link_invalid',

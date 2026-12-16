@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as CancelPasswordResetRouteImport } from './routes/cancel-password-reset'
+import { Route as CompleteRegistrationRouteImport } from './routes/complete-registration'
 import { Route as ErrorRouteImport } from './routes/error'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as LoggedOutRouteImport } from './routes/logged-out'
@@ -36,6 +37,11 @@ const AdminRoute = AdminRouteImport.update({
 const CancelPasswordResetRoute = CancelPasswordResetRouteImport.update({
   id: '/cancel-password-reset',
   path: '/cancel-password-reset',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CompleteRegistrationRoute = CompleteRegistrationRouteImport.update({
+  id: '/complete-registration',
+  path: '/complete-registration',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ErrorRoute = ErrorRouteImport.update({
@@ -93,6 +99,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/admin': typeof AdminRouteWithChildren
   '/cancel-password-reset': typeof CancelPasswordResetRoute
+  '/complete-registration': typeof CompleteRegistrationRoute
   '/error': typeof ErrorRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/logged-out': typeof LoggedOutRoute
@@ -107,6 +114,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/cancel-password-reset': typeof CancelPasswordResetRoute
+  '/complete-registration': typeof CompleteRegistrationRoute
   '/error': typeof ErrorRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/logged-out': typeof LoggedOutRoute
@@ -123,6 +131,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/admin': typeof AdminRouteWithChildren
   '/cancel-password-reset': typeof CancelPasswordResetRoute
+  '/complete-registration': typeof CompleteRegistrationRoute
   '/error': typeof ErrorRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/logged-out': typeof LoggedOutRoute
@@ -140,6 +149,7 @@ export interface FileRouteTypes {
     | '/'
     | '/admin'
     | '/cancel-password-reset'
+    | '/complete-registration'
     | '/error'
     | '/forgot-password'
     | '/logged-out'
@@ -154,6 +164,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/cancel-password-reset'
+    | '/complete-registration'
     | '/error'
     | '/forgot-password'
     | '/logged-out'
@@ -169,6 +180,7 @@ export interface FileRouteTypes {
     | '/'
     | '/admin'
     | '/cancel-password-reset'
+    | '/complete-registration'
     | '/error'
     | '/forgot-password'
     | '/logged-out'
@@ -185,6 +197,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AdminRoute: typeof AdminRouteWithChildren
   CancelPasswordResetRoute: typeof CancelPasswordResetRoute
+  CompleteRegistrationRoute: typeof CompleteRegistrationRoute
   ErrorRoute: typeof ErrorRoute
   ForgotPasswordRoute: typeof ForgotPasswordRoute
   LoggedOutRoute: typeof LoggedOutRoute
@@ -215,6 +228,13 @@ declare module '@tanstack/react-router' {
       path: '/cancel-password-reset'
       fullPath: '/cancel-password-reset'
       preLoaderRoute: typeof CancelPasswordResetRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/complete-registration': {
+      id: '/complete-registration'
+      path: '/complete-registration'
+      fullPath: '/complete-registration'
+      preLoaderRoute: typeof CompleteRegistrationRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/error': {
@@ -308,6 +328,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AdminRoute: AdminRouteWithChildren,
   CancelPasswordResetRoute: CancelPasswordResetRoute,
+  CompleteRegistrationRoute: CompleteRegistrationRoute,
   ErrorRoute: ErrorRoute,
   ForgotPasswordRoute: ForgotPasswordRoute,
   LoggedOutRoute: LoggedOutRoute,

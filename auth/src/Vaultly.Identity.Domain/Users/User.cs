@@ -69,11 +69,12 @@ public sealed class User : AggregateRoot
     }
 
     /// <summary>
-    /// Registers a user who signs in with email and password. The email is not verified: nobody has proven they own it.
+    /// Registers a user who signs in with email and password from an emailed registration link, which proved they own
+    /// the email, so it is verified.
     /// </summary>
     public static User RegisterWithPassword(EmailAddress email, PersonName name, PasswordHash passwordHash, DateTimeOffset now)
     {
-        var user = Create(email, name, emailVerified: false, now);
+        var user = Create(email, name, emailVerified: true, now);
         user.Password = PasswordCredential.Create(passwordHash, now);
         return user;
     }

@@ -35,6 +35,9 @@ public sealed class IdentityOptions
     /// <summary>How long an emailed password reset link stays valid.</summary>
     public int PasswordResetTtlMinutes { get; set; } = 30;
 
+    /// <summary>How long an emailed registration link stays valid; the sign-in it started from stays open as long.</summary>
+    public int RegistrationTtlMinutes { get; set; } = 30;
+
     /// <summary>How long a user has for a two-factor step: of a sign-in, of turning a method on, of confirming a change.</summary>
     public int TwoFactorChallengeTtlMinutes { get; set; } = 10;
 
@@ -60,13 +63,24 @@ public sealed class IdentityOptions
         return new Uri($"{ResolveLoginUiBaseUrl()}/reset-password?token={Uri.EscapeDataString(token)}{request}");
     }
 
-    /// <summary>The login UI page where the recipient of a reset link they did not ask for cancels it.</summary>
     /// <summary>The login UI page of the two-factor step of a sign-in.</summary>
     public string ResolveTwoFactorUrl(Guid authorizationRequestId)
         => $"{ResolveLoginUiBaseUrl()}/two-factor?request={authorizationRequestId}";
 
+    /// <summary>The login UI page where the recipient of a reset link they did not ask for cancels it.</summary>
     public Uri ResolvePasswordResetCancelUrl(string token)
         => new($"{ResolveLoginUiBaseUrl()}/cancel-password-reset?token={Uri.EscapeDataString(token)}");
+
+    /// <summary>The login UI page where an emailed registration link finishes creating the account.</summary>
+    public Uri ResolveRegistrationUrl(string token)
+        => new($"{ResolveLoginUiBaseUrl()}/complete-registration?token={Uri.EscapeDataString(token)}");
+
+    /// <summary>The login UI pages to sign in and to reset the password, continuing a sign-in.</summary>
+    public Uri ResolveSignInUrl(Guid authorizationRequestId)
+        => new($"{ResolveLoginUiBaseUrl()}/login?request={authorizationRequestId}");
+
+    public Uri ResolveForgotPasswordUrl(Guid authorizationRequestId)
+        => new($"{ResolveLoginUiBaseUrl()}/forgot-password?request={authorizationRequestId}");
 }
 
 /// <summary>

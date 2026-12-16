@@ -13,7 +13,6 @@ using Vaultly.Identity.Api.Endpoints;
 using Vaultly.Identity.Api.Http;
 using Vaultly.Identity.Application.Common;
 using Vaultly.Identity.Application.Features.Passwords.CancelPasswordReset;
-using Vaultly.Identity.Application.Features.Passwords.RegisterWithPassword;
 using Vaultly.Identity.Application.Features.Passwords.RequestPasswordReset;
 using Vaultly.Identity.Application.Features.Passwords.ResetPassword;
 using Vaultly.Identity.Application.Features.Passwords.SignInWithPassword;
@@ -97,48 +96,6 @@ public sealed class PasswordEndpointsTests
         await PasswordEndpoints.SignInAsync(Guid.NewGuid(), new PasswordEndpoints.PasswordSignInRequest("ada@example.com", "pw"), httpContext, _sender.Object);
 
         Assert.That(httpContext.Response.Headers.SetCookie.ToString(), Does.Not.Contain(DeviceCookie.Name));
-    }
-
-    private static IEnumerable<TestCaseData> Failures()
-    {
-        yield return new TestCaseData(PasswordSignInException.WrongCredentials(), 400, ApiError.InvalidCredentials);
-        yield return new TestCaseData(PasswordSignInException.EmailAlreadyUsed(), 409, ApiError.EmailTaken);
-        yield return new TestCaseData(PasswordSignInException.CaptchaNotSolved(), 400, ApiError.CaptchaFailed);
-        yield return new TestCaseData(new WeakPasswordException(), 400, ApiError.WeakPassword);
-        yield return new TestCaseData(new AuthorizationRequestExpiredException(), 400, ApiError.RequestExpired);
-        yield return new TestCaseData(new InvalidValueException("Email is invalid."), 400, ApiError.InvalidInput);
-        yield return new TestCaseData(new InvalidOperationException("Sign-in method is disabled."), 403, ApiError.SignInMethodDisabled);
-    }
-
-    [TestCaseSource(nameof(Failures))]
-    public async Task Register_MapsFailuresToCodesTheLoginUiUnderstands(Exception failure, int status, ApiError error)
-    {
-        _sender.Setup(x => x.Send(It.IsAny<RegisterWithPasswordCommand>(), It.IsAny<CancellationToken>())).ThrowsAsync(failure);
-        var httpContext = CreateHttpContext();
-
-        var result = await PasswordEndpoints.RegisterAsync(
-            Guid.NewGuid(), new PasswordEndpoints.RegistrationRequest("Ada", "ada@example.com", "pw", "captcha-token"), httpContext, _sender.Object);
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(((IStatusCodeHttpResult)result).StatusCode, Is.EqualTo(status));
-            Assert.That(((IValueHttpResult)result).Value, Is.EqualTo(new ApiErrorResponse(error)));
-            Assert.That(httpContext.Response.Headers.SetCookie.ToString(), Is.Empty);
-        });
-    }
-
-    [Test]
-    public async Task Register_PassesTheCaptchaTokenOn()
-    {
-        RegisterWithPasswordCommand? sent = null;
-        _sender.Setup(x => x.Send(It.IsAny<RegisterWithPasswordCommand>(), It.IsAny<CancellationToken>()))
-            .Callback<IRequest<AuthCallbackResult>, CancellationToken>((command, _) => sent = (RegisterWithPasswordCommand)command)
-            .ThrowsAsync(PasswordSignInException.CaptchaNotSolved());
-
-        await PasswordEndpoints.RegisterAsync(
-            Guid.NewGuid(), new PasswordEndpoints.RegistrationRequest("Ada", "ada@example.com", "pw", "captcha-token"), CreateHttpContext(), _sender.Object);
-
-        Assert.That(sent!.CaptchaToken, Is.EqualTo("captcha-token"));
     }
 
     [Test]

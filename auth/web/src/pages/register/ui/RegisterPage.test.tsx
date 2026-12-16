@@ -39,10 +39,8 @@ function respondWith(overrides: Record<string, unknown> = {}) {
 }
 
 async function fillIn() {
-  await userEvent.type(await screen.findByLabelText('Name'), 'Ada Lovelace');
-  await userEvent.type(screen.getByLabelText('Email'), 'ada@example.com');
-  await userEvent.type(screen.getByLabelText('Password'), 'correct horse battery staple');
-  await userEvent.click(screen.getByRole('button', { name: 'Create account' }));
+  await userEvent.type(await screen.findByLabelText('Email'), 'ada@example.com');
+  await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
 }
 
 function renderRegister() {
@@ -60,13 +58,13 @@ describe('RegisterPage', () => {
     vi.unstubAllGlobals();
   });
 
-  it('creates the account and leaves for the app', async () => {
+  it('emails the link and says to check the inbox', async () => {
     let sent: unknown;
     respondWith();
     server.use(
       http.post('*/api/authorization-requests/:id/registration', async ({ request }) => {
         sent = await request.json();
-        return HttpResponse.json({ redirectUrl: 'https://app.test/api/auth/callback?code=c&state=s' });
+        return new HttpResponse(null, { status: 202 });
       }),
     );
     await renderRegister();
@@ -76,15 +74,10 @@ describe('RegisterPage', () => {
 
     await fillIn();
 
-    await vi.waitFor(() =>
-      expect(navigateToUrl).toHaveBeenCalledWith('https://app.test/api/auth/callback?code=c&state=s'),
-    );
-    expect(sent).toEqual({
-      captchaToken: 'token-1',
-      email: 'ada@example.com',
-      name: 'Ada Lovelace',
-      password: 'correct horse battery staple',
-    });
+    expect(await screen.findByText(/We've sent a link to ada@example.com/)).toBeInTheDocument();
+    expect(screen.queryByRole('form')).not.toBeInTheDocument();
+    expect(navigateToUrl).not.toHaveBeenCalled();
+    expect(sent).toEqual({ captchaToken: 'token-1', email: 'ada@example.com' });
     expect(turnstile.render).toHaveBeenCalledWith(
       expect.any(HTMLElement),
       expect.objectContaining({ sitekey: 'site-key' }),
@@ -104,7 +97,7 @@ describe('RegisterPage', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent("We couldn't confirm you're human. Please try again.");
     expect(turnstile.reset).toHaveBeenCalledWith('widget-1');
-    expect(screen.getByRole('button', { name: 'Create account' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled();
   });
 
   it('keeps the button disabled until the check is solved', async () => {
@@ -112,24 +105,21 @@ describe('RegisterPage', () => {
     respondWith();
     await renderRegister();
 
-    expect(await screen.findByRole('button', { name: 'Create account' })).toBeDisabled();
+    expect(await screen.findByRole('button', { name: 'Continue' })).toBeDisabled();
   });
 
-  it('suggests signing in when the email already has an account', async () => {
+  it('says the sign-in is over when it expired meanwhile', async () => {
     respondWith();
     server.use(
       http.post('*/api/authorization-requests/:id/registration', () =>
-        HttpResponse.json({ error: 'email_taken' }, { status: 409 }),
+        HttpResponse.json({ error: 'request_expired' }, { status: 400 }),
       ),
     );
     await renderRegister();
 
     await fillIn();
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'An account with this email already exists. Sign in instead.',
-    );
-    expect(navigateToUrl).not.toHaveBeenCalled();
+    expect(await screen.findByRole('alert')).toHaveTextContent('This sign-in link is no longer valid');
   });
 
   it('says registering is unavailable when password sign-in is switched off', async () => {

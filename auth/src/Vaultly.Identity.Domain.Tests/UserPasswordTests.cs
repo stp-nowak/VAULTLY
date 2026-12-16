@@ -14,14 +14,14 @@ public sealed class UserPasswordTests
     private static readonly DateTimeOffset Now = new(2025, 1, 1, 12, 0, 0, TimeSpan.Zero);
 
     [Test]
-    public void RegisterWithPassword_CreatesAnUnverifiedUserWithThePassword()
+    public void RegisterWithPassword_CreatesAVerifiedUserWithThePassword()
     {
         var user = Register();
 
         Assert.Multiple(() =>
         {
             Assert.That(user.HasPassword, Is.True);
-            Assert.That(user.EmailVerified, Is.False);
+            Assert.That(user.EmailVerified, Is.True);
             Assert.That(user.Role, Is.EqualTo(UserRole.User));
             Assert.That(user.DomainEvents.OfType<UserRegistered>(), Has.Exactly(1).Items);
         });
@@ -46,7 +46,7 @@ public sealed class UserPasswordTests
     [Test]
     public void SecureWithVerifiedEmail_ForAnUnverifiedAccount_RemovesThePasswordAndVerifies()
     {
-        var user = Register();
+        var user = UnverifiedWithPassword();
 
         var secured = user.SecureWithVerifiedEmail();
 
@@ -105,4 +105,12 @@ public sealed class UserPasswordTests
 
     private static User Register()
         => User.RegisterWithPassword(new EmailAddress("ada@example.com"), new PersonName("Ada"), new PasswordHash("hash"), Now);
+
+    /// <summary>An account registered with a password before registration links proved the email.</summary>
+    private static User UnverifiedWithPassword()
+    {
+        var user = User.Create(new EmailAddress("ada@example.com"), new PersonName("Ada"), emailVerified: false, Now);
+        user.SetPassword(new PasswordHash("hash"), Now);
+        return user;
+    }
 }

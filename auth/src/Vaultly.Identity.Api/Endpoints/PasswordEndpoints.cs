@@ -7,7 +7,6 @@ using Vaultly.Identity.Api.Contracts;
 using Vaultly.Identity.Api.Http;
 using Vaultly.Identity.Application.Common;
 using Vaultly.Identity.Application.Features.Passwords.CancelPasswordReset;
-using Vaultly.Identity.Application.Features.Passwords.RegisterWithPassword;
 using Vaultly.Identity.Application.Features.Passwords.RequestPasswordReset;
 using Vaultly.Identity.Application.Features.Passwords.ResetPassword;
 using Vaultly.Identity.Application.Features.Passwords.SignInWithPassword;
@@ -20,8 +19,8 @@ using Vaultly.Identity.Domain.Users.Passwords;
 namespace Vaultly.Identity.Api.Endpoints;
 
 /// <summary>
-/// Email and password sign-in and registration for the login UI. Both continue a pending authorization request; on
-/// success they set the SSO cookie and return where the browser goes next. Also the password reset by emailed link.
+/// Email and password sign-in for the login UI: it continues a pending authorization request and on success sets the
+/// SSO cookie and returns where the browser goes next. Also the password reset by emailed link.
 /// </summary>
 public static class PasswordEndpoints
 {
@@ -40,8 +39,8 @@ public static class PasswordEndpoints
         });
 
     /// <summary>
-    /// Maps <c>POST /api/authorization-requests/{id}/password-sign-in</c> and <c>…/registration</c>. A sign-in that
-    /// needs a two-factor step answers <c>{ "twoFactorRequired": true }</c> with the challenge cookie instead.
+    /// Maps <c>POST /api/authorization-requests/{id}/password-sign-in</c>. A sign-in that needs a two-factor step
+    /// answers <c>{ "twoFactorRequired": true }</c> with the challenge cookie instead.
     /// </summary>
     public static IEndpointRouteBuilder MapPasswordEndpoints(this IEndpointRouteBuilder app)
     {
@@ -50,7 +49,6 @@ public static class PasswordEndpoints
             .RequireRateLimiting(RateLimitPolicy);
 
         api.MapPost("/password-sign-in", SignInAsync);
-        api.MapPost("/registration", RegisterAsync);
 
         var reset = app.MapGroup("/api/password-reset")
             .AddEndpointFilter(CsrfHeaderFilter.Require)
@@ -118,19 +116,6 @@ public static class PasswordEndpoints
                 id, body.Email ?? string.Empty, body.Password ?? string.Empty, UserAgent(context), IpAddress(context), DeviceCookie.Read(context.Request)),
             context.RequestAborted));
 
-    internal static Task<IResult> RegisterAsync(Guid id, RegistrationRequest body, HttpContext context, ISender sender)
-        => SignInBrowserAsync(context, async () => new SignInCompleted(await sender.Send(
-            new RegisterWithPasswordCommand(
-                id,
-                body.Name ?? string.Empty,
-                body.Email ?? string.Empty,
-                body.Password ?? string.Empty,
-                body.CaptchaToken,
-                UserAgent(context),
-                IpAddress(context),
-                DeviceCookie.Read(context.Request)),
-            context.RequestAborted)));
-
     private static async Task<IResult> SignInBrowserAsync(HttpContext context, Func<Task<SignInResult>> signIn)
     {
         try
@@ -145,14 +130,6 @@ public static class PasswordEndpoints
                 default:
                     throw new InvalidOperationException("Unknown sign-in result.");
             }
-        }
-        catch (PasswordSignInException ex) when (ex.Failure == PasswordSignInFailure.EmailTaken)
-        {
-            return Results.Conflict(new ApiErrorResponse(ApiError.EmailTaken));
-        }
-        catch (PasswordSignInException ex) when (ex.Failure == PasswordSignInFailure.CaptchaFailed)
-        {
-            return Results.BadRequest(new ApiErrorResponse(ApiError.CaptchaFailed));
         }
         catch (PasswordSignInException)
         {
@@ -182,12 +159,6 @@ public static class PasswordEndpoints
 
     /// <summary>Body of <c>…/password-sign-in</c>.</summary>
     public sealed record PasswordSignInRequest(string? Email, string? Password);
-
-    /// <summary>Body of <c>…/registration</c>; <see cref="CaptchaToken"/> comes from the login UI's CAPTCHA widget.</summary>
-    public sealed record RegistrationRequest(string? Name, string? Email, string? Password, string? CaptchaToken)
-    {
-        public override string ToString() => nameof(RegistrationRequest);
-    }
 
     /// <summary>Body of <c>/api/password-reset/requests</c>; <see cref="Request"/> is the sign-in to return to.</summary>
     public sealed record PasswordResetRequest(string? Email, string? Request);

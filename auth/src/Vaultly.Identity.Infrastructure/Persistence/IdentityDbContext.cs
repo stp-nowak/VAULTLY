@@ -6,6 +6,7 @@ using Vaultly.Identity.Domain.AuthorizationRequests;
 using Vaultly.Identity.Domain.KnownDevices;
 using Vaultly.Identity.Domain.OAuthStates;
 using Vaultly.Identity.Domain.PasswordResets;
+using Vaultly.Identity.Domain.Registrations;
 using Vaultly.Identity.Domain.Sessions;
 using Vaultly.Identity.Domain.Sessions.AuthCodes;
 using Vaultly.Identity.Domain.Sessions.RefreshTokens;
@@ -34,6 +35,7 @@ public sealed class IdentityDbContext : DbContext, IDataProtectionKeyContext
     public DbSet<AuthorizationRequest> AuthorizationRequests => Set<AuthorizationRequest>();
     public DbSet<SignInSettings> SignInSettings => Set<SignInSettings>();
     public DbSet<PasswordReset> PasswordResets => Set<PasswordReset>();
+    public DbSet<Registration> Registrations => Set<Registration>();
     public DbSet<KnownDevice> KnownDevices => Set<KnownDevice>();
     public DbSet<SignInThrottle> SignInThrottles => Set<SignInThrottle>();
     public DbSet<TwoFactorChallenge> TwoFactorChallenges => Set<TwoFactorChallenge>();
