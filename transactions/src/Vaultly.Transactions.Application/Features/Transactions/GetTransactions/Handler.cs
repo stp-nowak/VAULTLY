@@ -31,6 +31,7 @@ public sealed class GetTransactionsHandler(ITransactionReadService readService)
             request.AccountId is { } accountId ? new AccountId(accountId) : null,
             request.From,
             request.To,
+            request.Category,
             after,
             limit,
             cancellationToken);

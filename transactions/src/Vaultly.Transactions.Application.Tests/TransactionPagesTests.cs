@@ -55,7 +55,7 @@ public sealed class TransactionPagesTests
         {
             await using var dbContext = DbContext();
             var page = await new TransactionReadService(dbContext)
-                .GetTransactionsAsync(Owner, wallet.Id, null, null, cursor, 2, CancellationToken.None);
+                .GetTransactionsAsync(Owner, wallet.Id, null, null, null, cursor, 2, CancellationToken.None);
             seen.AddRange(page.Items.Select(x => x.Id));
             cursor = page.Next;
             pages++;

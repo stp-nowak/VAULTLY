@@ -3,6 +3,7 @@ export const en = {
     account: 'Account',
     actions: 'Actions',
     amount: 'Amount',
+    category: 'Category',
     day: 'Day',
     description: 'Description',
   },

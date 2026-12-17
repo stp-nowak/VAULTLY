@@ -1,5 +1,6 @@
 using Vaultly.Core;
 using Vaultly.Core.Messaging;
+using Vaultly.Transactions.Application.Features.Categories;
 using Vaultly.Transactions.Domain.Accounts;
 using Vaultly.Transactions.Domain.Transactions;
 
@@ -8,6 +9,7 @@ namespace Vaultly.Transactions.Application.Features.Transactions.RecordTransacti
 public sealed class RecordTransactionHandler(
     IAccountRepository accounts,
     ITransactionRepository transactions,
+    AutomaticCategories automaticCategories,
     IUnitOfWork unitOfWork,
     TimeProvider time) : ICommandHandler<RecordTransactionCommand, Guid>
 {
@@ -26,6 +28,15 @@ public sealed class RecordTransactionHandler(
             new TransactionDescription(request.Description),
             TransactionNote.From(request.Note),
             time.GetUtcNow());
+
+        if (request.Category is { } chosen)
+        {
+            transaction.ChooseCategory(chosen);
+        }
+        else
+        {
+            transaction.Categorize(await automaticCategories.FindAsync(transaction, cancellationToken));
+        }
 
         transactions.Add(transaction);
         await unitOfWork.SaveChangesAsync(cancellationToken);

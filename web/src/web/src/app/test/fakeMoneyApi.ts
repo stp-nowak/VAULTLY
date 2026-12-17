@@ -16,6 +16,8 @@ interface FakeTransaction {
   accountId: string;
   amount: number;
   bookedOn: string;
+  category: string;
+  categorySource: 'automatic' | 'manual';
   declineReason: string | null;
   description: string;
   id: string;
@@ -32,9 +34,14 @@ interface TransactionBody {
   accountId?: string;
   amount: number;
   bookedOn: string;
+  category: string | null;
   description: string;
   note: string | null;
 }
+
+/** The fake's only rule: everything is `other` until the user chooses. */
+const categoryOf = (chosen: string | null) =>
+  ({ category: chosen ?? 'other', categorySource: chosen === null ? 'automatic' : 'manual' }) as const;
 
 /**
  * In-memory Accounts and Transactions services behind the web API paths. Like the posting saga, a pending step is
@@ -168,8 +175,10 @@ export function startFakeMoneyApi() {
       const limit = Number(search.get('limit') ?? 50);
       const start = Number(search.get('cursor') ?? 0);
       const accountId = search.get('accountId');
+      const category = search.get('category');
       const matching = transactions
         .filter((t) => t.status !== 'deleted' && (!accountId || t.accountId === accountId))
+        .filter((t) => !category || t.category === category)
         .filter(
           (t) =>
             (!search.get('from') || t.bookedOn >= search.get('from')!) &&
@@ -194,6 +203,7 @@ export function startFakeMoneyApi() {
       sequence += 1;
       const transaction: FakeTransaction = {
         ...body,
+        ...categoryOf(body.category),
         accountId: account.id,
         declineReason: null,
         id: `transaction-${sequence}`,
@@ -217,8 +227,27 @@ export function startFakeMoneyApi() {
       }
 
       const body = (await request.json()) as TransactionBody;
-      Object.assign(transaction, body, { declineReason: null, pendingStep: 'change', status: 'pending' });
+      Object.assign(transaction, body, categoryOf(body.category), {
+        declineReason: null,
+        pendingStep: 'change',
+        status: 'pending',
+      });
       return new HttpResponse(null, { status: 202 });
+    }),
+    http.put('*/api/transactions/:id/category', async ({ params, request }) => {
+      const transaction = findTransaction(params.id);
+      if (!transaction) {
+        return notFound();
+      }
+
+      const body = (await request.json()) as { applyToCounterparty: boolean; category: string };
+      const alike = transactions.filter(
+        (t) =>
+          body.applyToCounterparty && t.description === transaction.description && t.categorySource === 'automatic',
+      );
+      alike.forEach((t) => Object.assign(t, { category: body.category }));
+      Object.assign(transaction, categoryOf(body.category));
+      return new HttpResponse(null, { status: 204 });
     }),
     http.delete('*/api/transactions/:id', ({ params }) => {
       const transaction = findTransaction(params.id);
@@ -262,6 +291,7 @@ export function startFakeMoneyApi() {
         accountId,
         amount,
         bookedOn,
+        ...categoryOf(null),
         declineReason: rejected ? 'account_closed' : null,
         description,
         id: `transaction-${sequence}`,

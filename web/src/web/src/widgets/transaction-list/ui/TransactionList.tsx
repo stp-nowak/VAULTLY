@@ -10,6 +10,7 @@ import {
   type Transaction,
   type TransactionFilters,
 } from '@/domain/transaction';
+import { CategoryButton } from '@/features/transaction/categorize';
 import { ChangeTransactionButton } from '@/features/transaction/change';
 import { DeleteTransactionButton } from '@/features/transaction/delete';
 import { useIntlLocale } from '@/shared/i18n';
@@ -26,7 +27,7 @@ interface TransactionListProps {
 
 const actionButton = 'min-h-9 px-3.5 text-sm';
 
-// Below md each row becomes a card: description and amount on top, day and account under them, then the actions.
+// Below md each row becomes a card: description and amount on top, day and account under them, then the category and the actions.
 const cardsOnPhones = cn(
   'relative max-md:block max-md:[&_thead]:sr-only max-md:[&_tbody]:grid max-md:[&_tbody]:gap-3',
   'max-md:[&_tbody_tr]:grid max-md:[&_tbody_tr]:grid-cols-[minmax(0,1fr)_auto] max-md:[&_tbody_tr]:gap-x-4',
@@ -61,6 +62,7 @@ export function TransactionList({ accounts, filters }: TransactionListProps) {
             <tr>
               <th scope="col">{t('columns.day')}</th>
               <th scope="col">{t('columns.description')}</th>
+              <th scope="col">{t('columns.category')}</th>
               {showAccount && <th scope="col">{t('columns.account')}</th>}
               <th className="text-right" scope="col">
                 {t('columns.amount')}
@@ -83,6 +85,9 @@ export function TransactionList({ accounts, filters }: TransactionListProps) {
                   </div>
                   {transaction.note !== null && <p className="mt-1 text-sm text-muted">{transaction.note}</p>}
                 </td>
+                <td className="max-md:order-5 max-md:col-span-2">
+                  <CategoryButton className={actionButton} transaction={transaction} />
+                </td>
                 {showAccount && (
                   <td className="max-md:order-4 max-md:text-right max-md:text-sm max-md:text-muted">
                     {accountName(transaction)}
@@ -97,7 +102,7 @@ export function TransactionList({ accounts, filters }: TransactionListProps) {
                 >
                   {formatMoney(transaction.amount, transaction.currency, locale)}
                 </td>
-                <td className="max-md:order-5 max-md:col-span-2">
+                <td className="max-md:order-6 max-md:col-span-2">
                   <div className="flex justify-end gap-2 max-md:justify-start">
                     {transaction.status === 'posted' && (
                       <ChangeTransactionButton className={actionButton} transaction={transaction} />

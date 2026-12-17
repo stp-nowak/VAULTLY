@@ -255,11 +255,11 @@
 **Transaction Service**
 - Manual transactions on manual accounts: record, change, delete; Accounts applies each to the balance through a saga ✅
 - Transaction ingestion from Bank Sync (via RabbitMQ)
-- Auto-categorization engine (rule-based first, then improvable)
+- Auto-categorization engine (rule-based first, then improvable) ✅
 - Merchant name enrichment
 - Recurring transaction detection algorithm
 - Search + filter API
-- Manual category override
+- Manual category override ✅
 - Tag system
 - CSV export
 

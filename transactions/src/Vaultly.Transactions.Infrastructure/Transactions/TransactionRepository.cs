@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 
+using Vaultly.Transactions.Domain.Categories;
 using Vaultly.Transactions.Domain.Transactions;
 using Vaultly.Transactions.Infrastructure.Persistence;
 
@@ -16,4 +17,17 @@ public sealed class TransactionRepository(TransactionsDbContext dbContext) : ITr
 
     public Task<Transaction?> GetAsync(TransactionId transactionId, CancellationToken cancellationToken)
         => dbContext.Transactions.SingleOrDefaultAsync(x => x.Id == transactionId, cancellationToken);
+
+    public async Task<IReadOnlyList<Transaction>> GetWithCounterpartyAsync(
+        OwnerId ownerId, Counterparty counterparty, CancellationToken cancellationToken)
+        => await dbContext.Transactions
+            .Where(x => x.OwnerId == ownerId && x.Counterparty == counterparty && x.Status != TransactionStatus.Deleted)
+            .ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<Transaction>> GetUncategorizedAsync(int limit, CancellationToken cancellationToken)
+        => await dbContext.Transactions
+            .Where(x => x.Counterparty == null && x.Status != TransactionStatus.Deleted)
+            .OrderBy(x => x.Id)
+            .Take(limit)
+            .ToListAsync(cancellationToken);
 }

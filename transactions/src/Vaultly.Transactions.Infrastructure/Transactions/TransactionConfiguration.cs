@@ -4,7 +4,9 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Vaultly.Core.Amounts;
 using Vaultly.Core.Persistence;
 using Vaultly.Transactions.Domain.Accounts;
+using Vaultly.Transactions.Domain.Categories;
 using Vaultly.Transactions.Domain.Transactions;
+using Vaultly.Transactions.Infrastructure.Categories;
 
 namespace Vaultly.Transactions.Infrastructure.Transactions;
 
@@ -43,6 +45,17 @@ internal sealed class TransactionConfiguration : IEntityTypeConfiguration<Transa
         entity.Property(x => x.Note)
             .HasConversion(note => note!.Value, value => TransactionNote.From(value))
             .HasMaxLength(TransactionNote.MaxLength);
+        entity.Property(x => x.Counterparty)
+            .HasConversion(counterparty => counterparty!.Value, value => Counterparty.FromKey(value))
+            .HasMaxLength(Counterparty.MaxLength);
+        entity.Property(x => x.Category)
+            .HasConversion(new WireNameConverter<TransactionCategory>())
+            .HasMaxLength(CounterpartyCategoryConfiguration.CategoryMaxLength)
+            .IsRequired();
+        entity.Property(x => x.CategorySource)
+            .HasConversion(new WireNameConverter<CategorySource>())
+            .HasMaxLength(EnumMaxLength)
+            .IsRequired();
         entity.Property(x => x.Status)
             .HasConversion(new WireNameConverter<TransactionStatus>())
             .HasMaxLength(EnumMaxLength)
@@ -57,5 +70,6 @@ internal sealed class TransactionConfiguration : IEntityTypeConfiguration<Transa
         entity.Property<long>(Sequence).UseIdentityAlwaysColumn();
         entity.HasIndex(nameof(Transaction.OwnerId), nameof(Transaction.BookedOn), Sequence);
         entity.HasIndex(x => x.AccountId);
+        entity.HasIndex(x => new { x.OwnerId, x.Counterparty });
     }
 }

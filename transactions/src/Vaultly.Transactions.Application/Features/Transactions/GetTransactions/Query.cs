@@ -1,4 +1,5 @@
 using Vaultly.Core.Messaging;
+using Vaultly.Transactions.Domain.Categories;
 
 namespace Vaultly.Transactions.Application.Features.Transactions.GetTransactions;
 
@@ -11,5 +12,6 @@ public sealed record GetTransactionsQuery(
     Guid? AccountId,
     DateOnly? From,
     DateOnly? To,
+    TransactionCategory? Category,
     string? Cursor,
     int? Limit) : IQuery<TransactionPageDto>;

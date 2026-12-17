@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Vaultly.Transactions.Application.Features.Transactions;
 using Vaultly.Transactions.Application.Features.Transactions.GetTransactions;
 using Vaultly.Transactions.Domain.Accounts;
+using Vaultly.Transactions.Domain.Categories;
 using Vaultly.Transactions.Domain.Transactions;
 using Vaultly.Transactions.Infrastructure.Persistence;
 
@@ -15,6 +16,7 @@ public sealed class TransactionReadService(TransactionsDbContext dbContext) : IT
         AccountId? accountId,
         DateOnly? from,
         DateOnly? to,
+        TransactionCategory? category,
         TransactionsCursor? after,
         int limit,
         CancellationToken cancellationToken)
@@ -33,6 +35,11 @@ public sealed class TransactionReadService(TransactionsDbContext dbContext) : IT
         if (to is { } last)
         {
             query = query.Where(x => x.BookedOn <= last);
+        }
+
+        if (category is { } wanted)
+        {
+            query = query.Where(x => x.Category == wanted);
         }
 
         if (after is { } cursor)
@@ -71,6 +78,8 @@ public sealed class TransactionReadService(TransactionsDbContext dbContext) : IT
             transaction.BookedOn,
             transaction.Description.Value,
             transaction.Note?.Value,
+            transaction.Category,
+            transaction.CategorySource,
             transaction.Status,
             transaction.PendingStep,
             transaction.DeclineReason,

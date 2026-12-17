@@ -6,6 +6,7 @@ import type { Transaction } from './types';
 const draft: TransactionDraft = {
   amount: '12,50',
   bookedOn: '2026-11-28',
+  category: 'automatic',
   description: '  Groceries ',
   direction: 'expense',
   note: ' ',
@@ -15,8 +16,12 @@ describe('transaction draft', () => {
   it('signs an expense and trims the texts', () => {
     expect(readDraft(draft)).toEqual({
       ok: true,
-      values: { amount: -12.5, bookedOn: '2026-11-28', description: 'Groceries', note: null },
+      values: { amount: -12.5, bookedOn: '2026-11-28', category: null, description: 'Groceries', note: null },
     });
+  });
+
+  it('sends the category only when the user chose one', () => {
+    expect(readDraft({ ...draft, category: 'health' })).toMatchObject({ values: { category: 'health' } });
   });
 
   it('keeps an income positive', () => {
@@ -40,14 +45,23 @@ describe('transaction draft', () => {
   });
 
   it('reads a transaction back into a draft', () => {
-    const transaction = { amount: 300, bookedOn: '2026-11-01', description: 'Salary', note: null } as Transaction;
+    const transaction = {
+      amount: 300,
+      bookedOn: '2026-11-01',
+      category: 'salary',
+      categorySource: 'automatic',
+      description: 'Salary',
+      note: null,
+    } as Transaction;
 
     expect(draftOf(transaction)).toEqual({
       amount: '300',
       bookedOn: '2026-11-01',
+      category: 'automatic',
       description: 'Salary',
       direction: 'income',
       note: '',
     });
+    expect(draftOf({ ...transaction, categorySource: 'manual' })).toMatchObject({ category: 'salary' });
   });
 });

@@ -10,6 +10,7 @@ import { loginTranslations } from '@/features/login';
 import { logoutTranslations } from '@/features/logout';
 import { manageTwoFactorTranslations } from '@/features/manage-two-factor';
 import { switchLanguageTranslations } from '@/features/switch-language';
+import { categorizeTransactionTranslations } from '@/features/transaction/categorize';
 import { changeTransactionTranslations } from '@/features/transaction/change';
 import { deleteTransactionTranslations } from '@/features/transaction/delete';
 import { recordTransactionTranslations } from '@/features/transaction/record';
@@ -40,6 +41,7 @@ export const namespaces = {
   'features/logout': logoutTranslations,
   'features/manage-two-factor': manageTwoFactorTranslations,
   'features/switch-language': switchLanguageTranslations,
+  'features/transaction/categorize': categorizeTransactionTranslations,
   'features/transaction/change': changeTransactionTranslations,
   'features/transaction/delete': deleteTransactionTranslations,
   'features/transaction/record': recordTransactionTranslations,

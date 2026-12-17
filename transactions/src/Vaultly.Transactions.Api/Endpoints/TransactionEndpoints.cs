@@ -4,14 +4,17 @@ using MediatR;
 
 using Microsoft.AspNetCore.Http.HttpResults;
 
+using Vaultly.Core;
 using Vaultly.Core.Authentication;
 using Vaultly.Transactions.Api.Contracts;
+using Vaultly.Transactions.Application.Features.Categories.ChangeCategory;
 using Vaultly.Transactions.Application.Features.Transactions;
 using Vaultly.Transactions.Application.Features.Transactions.ChangeTransaction;
 using Vaultly.Transactions.Application.Features.Transactions.DeleteTransaction;
 using Vaultly.Transactions.Application.Features.Transactions.GetTransaction;
 using Vaultly.Transactions.Application.Features.Transactions.GetTransactions;
 using Vaultly.Transactions.Application.Features.Transactions.RecordTransaction;
+using Vaultly.Transactions.Domain.Categories;
 
 namespace Vaultly.Transactions.Api.Endpoints;
 
@@ -28,6 +31,7 @@ public static class TransactionEndpoints
         transactions.MapPost("", RecordTransactionAsync);
         transactions.MapGet("/{id:guid}", GetTransactionAsync);
         transactions.MapPut("/{id:guid}", ChangeTransactionAsync);
+        transactions.MapPut("/{id:guid}/category", ChangeCategoryAsync);
         transactions.MapDelete("/{id:guid}", DeleteTransactionAsync);
         return app;
     }
@@ -39,17 +43,18 @@ public static class TransactionEndpoints
         Guid? accountId = null,
         DateOnly? from = null,
         DateOnly? to = null,
+        string? category = null,
         string? cursor = null,
         int? limit = null)
         => TypedResults.Ok(await sender.Send(
-            new GetTransactionsQuery(user.GetUserId(), accountId, from, to, cursor, limit), cancellationToken));
+            new GetTransactionsQuery(user.GetUserId(), accountId, from, to, ReadCategory(category), cursor, limit), cancellationToken));
 
     internal static async Task<Created<TransactionDto>> RecordTransactionAsync(
         RecordTransactionRequest request, ClaimsPrincipal user, ISender sender, CancellationToken cancellationToken)
     {
         var ownerId = user.GetUserId();
         var transactionId = await sender.Send(
-            new RecordTransactionCommand(ownerId, request.AccountId, request.Amount, request.BookedOn, request.Description, request.Note),
+            new RecordTransactionCommand(ownerId, request.AccountId, request.Amount, request.BookedOn, request.Description, request.Note, request.Category),
             cancellationToken);
         var transaction = await sender.Send(new GetTransactionQuery(ownerId, transactionId), cancellationToken);
         return TypedResults.Created($"/transactions/{transactionId}", transaction);
@@ -63,9 +68,17 @@ public static class TransactionEndpoints
         Guid id, ChangeTransactionRequest request, ClaimsPrincipal user, ISender sender, CancellationToken cancellationToken)
     {
         var pending = await sender.Send(
-            new ChangeTransactionCommand(user.GetUserId(), id, request.Amount, request.BookedOn, request.Description, request.Note),
+            new ChangeTransactionCommand(user.GetUserId(), id, request.Amount, request.BookedOn, request.Description, request.Note, request.Category),
             cancellationToken);
         return pending ? TypedResults.Accepted($"/transactions/{id}") : TypedResults.NoContent();
+    }
+
+    internal static async Task<NoContent> ChangeCategoryAsync(
+        Guid id, ChangeCategoryRequest request, ClaimsPrincipal user, ISender sender, CancellationToken cancellationToken)
+    {
+        await sender.Send(
+            new ChangeCategoryCommand(user.GetUserId(), id, request.Category, request.ApplyToCounterparty), cancellationToken);
+        return TypedResults.NoContent();
     }
 
     internal static async Task<Results<Accepted, NoContent>> DeleteTransactionAsync(
@@ -73,5 +86,17 @@ public static class TransactionEndpoints
     {
         var pending = await sender.Send(new DeleteTransactionCommand(user.GetUserId(), id), cancellationToken);
         return pending ? TypedResults.Accepted($"/transactions/{id}") : TypedResults.NoContent();
+    }
+
+    private static TransactionCategory? ReadCategory(string? category)
+    {
+        if (string.IsNullOrEmpty(category))
+        {
+            return null;
+        }
+
+        return WireNames.TryParse<TransactionCategory>(category, out var known)
+            ? known
+            : throw new InvalidValueException("Unknown transaction category.");
     }
 }
