@@ -3,6 +3,8 @@ export const en = {
   filters: {
     account: 'Account',
     allAccounts: 'All accounts',
+    allCategories: 'All categories',
+    category: 'Category',
     from: 'From',
     to: 'To',
   },

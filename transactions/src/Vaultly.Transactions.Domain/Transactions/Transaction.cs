@@ -1,6 +1,7 @@
 using Vaultly.Core;
 using Vaultly.Core.Amounts;
 using Vaultly.Transactions.Domain.Accounts;
+using Vaultly.Transactions.Domain.Categories;
 using Vaultly.Transactions.Domain.Transactions.Exceptions;
 
 namespace Vaultly.Transactions.Domain.Transactions;
@@ -9,7 +10,8 @@ namespace Vaultly.Transactions.Domain.Transactions;
 /// A transaction the user entered on a manual account. Every change of its amount or date, and its deletion, is a
 /// step that Accounts must apply to the account's balance: until Accounts answers the transaction is pending and takes
 /// no other step. If Accounts declines, the step is undone: a new transaction is rejected, a change goes back to the
-/// posted amount and date, a deletion back to posted.
+/// posted amount and date, a deletion back to posted. Its category never touches the balance, so it changes at once and
+/// in every status.
 /// </summary>
 public sealed class Transaction : AggregateRoot
 {
@@ -33,6 +35,13 @@ public sealed class Transaction : AggregateRoot
     public TransactionDescription Description { get; private set; } = null!;
 
     public TransactionNote? Note { get; private set; }
+
+    /// <summary>Follows the description; <c>null</c> only for a transaction recorded before categories, until it gets one.</summary>
+    public Counterparty? Counterparty { get; private set; }
+
+    public TransactionCategory Category { get; private set; }
+
+    public CategorySource CategorySource { get; private set; }
 
     public TransactionStatus Status { get; private set; }
 
@@ -75,6 +84,9 @@ public sealed class Transaction : AggregateRoot
             Currency = account.Currency,
             BookedOn = bookedOn,
             Description = description,
+            Counterparty = Counterparty.Of(description),
+            Category = TransactionCategory.Other,
+            CategorySource = CategorySource.Automatic,
             Note = note,
             RecordedAt = now
         };
@@ -90,6 +102,7 @@ public sealed class Transaction : AggregateRoot
         var newAmount = new Money(amount, Currency).Amount;
 
         Description = description;
+        Counterparty = Counterparty.Of(description);
         Note = note;
         Version++;
         if (newAmount == Amount && bookedOn == BookedOn)
@@ -101,6 +114,21 @@ public sealed class Transaction : AggregateRoot
         BookedOn = bookedOn;
         StartStep(PostingStep.Change);
         return true;
+    }
+
+    /// <summary>The user's choice, kept until the user changes it.</summary>
+    public void ChooseCategory(TransactionCategory category) => SetCategory(category, CategorySource.Manual);
+
+    /// <summary>Drops the user's choice: the category is <paramref name="automatic"/> and follows the rules again.</summary>
+    public void ResetCategory(TransactionCategory automatic) => SetCategory(automatic, CategorySource.Automatic);
+
+    /// <summary>Sets what the rules found, unless the user chose the category.</summary>
+    public void Categorize(TransactionCategory automatic)
+    {
+        if (CategorySource == CategorySource.Automatic)
+        {
+            SetCategory(automatic, CategorySource.Automatic);
+        }
     }
 
     /// <summary>
@@ -169,6 +197,14 @@ public sealed class Transaction : AggregateRoot
 
         DeclineReason = reason;
         FinishStep();
+    }
+
+    private void SetCategory(TransactionCategory category, CategorySource source)
+    {
+        Counterparty ??= Counterparty.Of(Description);
+        Category = category;
+        CategorySource = source;
+        Version++;
     }
 
     private bool IsPending(Guid stepId) => Status == TransactionStatus.Pending && PendingStepId == stepId;

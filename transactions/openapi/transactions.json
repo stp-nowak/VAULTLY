@@ -36,6 +36,13 @@
             }
           },
           {
+            "name": "category",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "cursor",
             "in": "query",
             "schema": {
@@ -179,16 +186,71 @@
           }
         }
       }
+    },
+    "/transactions/{id}/category": {
+      "put": {
+        "tags": [
+          "TransactionEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeCategoryRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "CategorySource": {
+        "enum": [
+          "automatic",
+          "manual"
+        ]
+      },
+      "ChangeCategoryRequest": {
+        "required": [
+          "category",
+          "applyToCounterparty"
+        ],
+        "type": "object",
+        "properties": {
+          "category": {
+            "$ref": "#/components/schemas/TransactionCategory"
+          },
+          "applyToCounterparty": {
+            "type": "boolean"
+          }
+        }
+      },
       "ChangeTransactionRequest": {
         "required": [
           "amount",
           "bookedOn",
           "description",
-          "note"
+          "note",
+          "category"
         ],
         "type": "object",
         "properties": {
@@ -207,6 +269,16 @@
             "type": [
               "null",
               "string"
+            ]
+          },
+          "category": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/TransactionCategory"
+              }
             ]
           }
         }
@@ -233,7 +305,8 @@
           "amount",
           "bookedOn",
           "description",
-          "note"
+          "note",
+          "category"
         ],
         "type": "object",
         "properties": {
@@ -257,8 +330,42 @@
               "null",
               "string"
             ]
+          },
+          "category": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/TransactionCategory"
+              }
+            ]
           }
         }
+      },
+      "TransactionCategory": {
+        "enum": [
+          "groceries",
+          "restaurants",
+          "transport",
+          "shopping",
+          "housing",
+          "bills",
+          "subscriptions",
+          "insurance",
+          "health",
+          "entertainment",
+          "travel",
+          "education",
+          "salary",
+          "other_income",
+          "own_transfer",
+          "personal_transfer",
+          "savings_and_investments",
+          "cash_withdrawal",
+          "bank_fees",
+          "other"
+        ]
       },
       "TransactionDto": {
         "required": [
@@ -269,6 +376,8 @@
           "bookedOn",
           "description",
           "note",
+          "category",
+          "categorySource",
           "status",
           "pendingStep",
           "declineReason",
@@ -303,6 +412,12 @@
               "null",
               "string"
             ]
+          },
+          "category": {
+            "$ref": "#/components/schemas/TransactionCategory"
+          },
+          "categorySource": {
+            "$ref": "#/components/schemas/CategorySource"
           },
           "status": {
             "$ref": "#/components/schemas/TransactionStatus"

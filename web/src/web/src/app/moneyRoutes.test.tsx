@@ -252,6 +252,47 @@ describe('transactions page', () => {
     expect(router.state.location.search).toEqual({ accountId: savings.id });
   });
 
+  it('changes the category of every transaction with the same description, then filters by it', async () => {
+    const account = api.addAccount({ name: 'Everyday' });
+    api.addTransaction(account.id, -12, '2026-11-01', 'Corner shop');
+    api.addTransaction(account.id, -15, '2026-11-02', 'Corner shop');
+    api.addTransaction(account.id, -30, '2026-11-03', 'Cinema');
+
+    const { router } = renderApp('/app/transactions');
+
+    const [newest] = await screen.findAllByRole('button', { name: 'Other, change the category of Corner shop' });
+    await userEvent.click(newest!);
+    const form = screen.getByRole('form', { name: 'Change the category' });
+    await pickOption(within(form).getByRole('combobox', { name: 'Category' }), 'Groceries');
+    await userEvent.click(within(form).getByRole('switch', { name: /every transaction like/ }));
+    await userEvent.click(within(form).getByRole('button', { name: 'Save' }));
+
+    expect(
+      await screen.findAllByRole('button', { name: 'Groceries, change the category of Corner shop' }),
+    ).toHaveLength(2);
+
+    const list = screen.getByRole('region', { name: 'History' });
+    await pickOption(within(list).getByRole('combobox', { name: 'Category' }), 'Groceries');
+
+    await waitFor(() => expect(screen.queryByText('Cinema')).not.toBeInTheDocument());
+    expect(router.state.location.search).toEqual({ category: 'groceries' });
+  });
+
+  it('records a transaction with the category the user picked', async () => {
+    const account = api.addAccount({ name: 'Everyday' });
+    renderApp(`/app/accounts/${account.id}`);
+
+    await userEvent.click(await screen.findByRole('button', { name: 'New transaction' }));
+    const form = screen.getByRole('form', { name: 'Add a transaction' });
+    expect(within(form).getByRole('combobox', { name: 'Category' })).toHaveTextContent('Automatic');
+    await pickOption(within(form).getByRole('combobox', { name: 'Category' }), 'Health');
+    await userEvent.type(within(form).getByLabelText('Amount'), '15');
+    await userEvent.type(within(form).getByLabelText('Description'), 'Dentist');
+    await userEvent.click(within(form).getByRole('button', { name: 'Add transaction' }));
+
+    await waitFor(() => expect(transactionRow('Dentist')).toHaveTextContent('Health'));
+  });
+
   it('records a transaction on the picked account', async () => {
     api.addAccount({ name: 'Everyday' });
     api.addAccount({ name: 'Savings', type: 'savings' });

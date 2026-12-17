@@ -40,7 +40,7 @@ src/
 ├── features/                 # User actions that bring business value (login, logout, transaction/record)
 │   ├── [feature]/ui, model, api, lib, index.ts
 │   └── [group]/[feature]/    # Slices of one business context grouped in a folder: account/{open,rename,close},
-│                             #   transaction/{record,change,delete}; each keeps its own public API
+│                             #   transaction/{record,change,categorize,delete}; each keeps its own public API
 ├── domain/                   # (FSD "entities") Business model per bounded context, mirrors backend DDD
 │   └── [context]/            # e.g. identity  ↔  auth/ Identity service
 │       ├── model/            # Types, state/context, selectors (aggregates & value-like types)
@@ -88,7 +88,7 @@ Layers, highest to lowest: `app → pages → widgets → features → domain �
   `transactions/`, etc.
 - Screens: `/app` overview (net worth and accounts, at most 3 of each with "View all"), `/app/accounts` (every
   account, closed on request, open one), `/app/accounts/$accountId` (balance, balance history chart, new
-  transaction, rename, close, its transactions), `/app/net-worth` (every currency), `/app/transactions?accountId&from&to`
+  transaction, rename, close, its transactions), `/app/net-worth` (every currency), `/app/transactions?accountId&from&to&category`
   (all transactions, new transaction), `/app/settings` (two-step verification: `features/manage-two-factor`, which renders by prompt kind; sessions). Forms open in a `Dialog` from a button. `/app` is a
   layout route: the guard and `AppShell` around an `<Outlet />`. `AppShell` fills the window: a rail of icons (a
   bottom bar on phones) and the top bar with the user menu (initials → name, email, Settings, Log out) stay put, only

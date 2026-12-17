@@ -1,13 +1,15 @@
 import type {
+  ChangeCategoryRequest,
   ChangeTransactionRequest,
   DeclineReason as DeclineReasonOrNull,
   PostingStep as PostingStepOrNull,
+  TransactionCategory,
   TransactionDto,
   TransactionPageDto,
   TransactionStatus,
 } from '../api/generated/transactions';
 
-export type { TransactionStatus };
+export type { TransactionCategory, TransactionStatus };
 
 /** A transaction the user entered on a manual account (Transactions service). The amount is signed. */
 export type Transaction = TransactionDto;
@@ -24,9 +26,13 @@ export type TransactionPage = TransactionPageDto;
 /** What `PUT /transactions/{id}` takes, and `POST /transactions` without the account. */
 export type TransactionValues = ChangeTransactionRequest;
 
+/** What `PUT /transactions/{id}/category` takes. */
+export type CategoryChange = ChangeCategoryRequest;
+
 /** Which transactions a list shows; days are ISO days, both ends included. */
 export interface TransactionFilters {
   accountId?: string;
+  category?: TransactionCategory;
   from?: string;
   to?: string;
 }

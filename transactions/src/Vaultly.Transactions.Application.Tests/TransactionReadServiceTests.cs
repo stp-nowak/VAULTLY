@@ -47,8 +47,8 @@ public sealed class TransactionReadServiceTests
         Add(foreign, Day);
         await _dbContext.SaveChangesAsync();
 
-        var all = await _readService.GetTransactionsAsync(Owner, wallet.Id, null, null, null, 10, CancellationToken.None);
-        var fromSecondDay = await _readService.GetTransactionsAsync(Owner, null, Day.AddDays(1), null, null, 10, CancellationToken.None);
+        var all = await _readService.GetTransactionsAsync(Owner, wallet.Id, null, null, null, null, 10, CancellationToken.None);
+        var fromSecondDay = await _readService.GetTransactionsAsync(Owner, null, Day.AddDays(1), null, null, null, 10, CancellationToken.None);
 
         Assert.Multiple(() =>
         {

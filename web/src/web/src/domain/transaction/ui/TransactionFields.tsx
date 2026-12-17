@@ -2,7 +2,14 @@ import { Select, TextField } from '@vaultly/ui';
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { descriptionMaxLength, noteMaxLength, type TransactionDirection, type TransactionDraft } from '../model/draft';
+import {
+  descriptionMaxLength,
+  noteMaxLength,
+  type CategoryChoice,
+  type TransactionDirection,
+  type TransactionDraft,
+} from '../model/draft';
+import { useCategoryOptions } from './useCategoryOptions';
 
 interface TransactionFieldsProps {
   disabled?: boolean;
@@ -14,6 +21,11 @@ interface TransactionFieldsProps {
 export function TransactionFields({ disabled, draft, onChange }: TransactionFieldsProps) {
   const { t } = useTranslation('domain/transaction');
   const directionId = useId();
+  const categoryId = useId();
+  const categories: { label: string; value: CategoryChoice }[] = [
+    { label: t('fields.automaticCategory'), value: 'automatic' },
+    ...useCategoryOptions(),
+  ];
   const set = <K extends keyof TransactionDraft>(key: K, value: TransactionDraft[K]) =>
     onChange({ ...draft, [key]: value });
   const directions: { label: string; value: TransactionDirection }[] = [
@@ -60,6 +72,18 @@ export function TransactionFields({ disabled, draft, onChange }: TransactionFiel
         required
         value={draft.description}
       />
+      <div className="grid gap-1.5 sm:col-span-2">
+        <span className="text-xs font-bold tracking-label text-muted uppercase" id={categoryId}>
+          {t('fields.category')}
+        </span>
+        <Select
+          aria-labelledby={categoryId}
+          disabled={disabled}
+          onValueChange={(value) => set('category', value)}
+          options={categories}
+          value={draft.category}
+        />
+      </div>
       <TextField
         className="sm:col-span-2"
         disabled={disabled}

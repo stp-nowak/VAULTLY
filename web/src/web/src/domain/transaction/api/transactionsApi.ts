@@ -4,6 +4,7 @@ import type { TransactionFilters, TransactionPage } from '../model/types';
 
 /** Transactions service endpoints, reached through the web API and the gateway. */
 export const transactionRoutes = {
+  category: (id: string) => `/api/transactions/${encodeURIComponent(id)}/category`,
   transaction: (id: string) => `/api/transactions/${encodeURIComponent(id)}`,
   transactions: '/api/transactions',
 } as const;

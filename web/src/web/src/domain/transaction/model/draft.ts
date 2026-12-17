@@ -1,13 +1,17 @@
 import { isIsoDay, parseAmount } from '@/shared/lib';
 
-import type { Transaction, TransactionValues } from './types';
+import type { Transaction, TransactionCategory, TransactionValues } from './types';
 
 export type TransactionDirection = 'expense' | 'income';
+
+/** `automatic` leaves the category to the service's rules. */
+export type CategoryChoice = 'automatic' | TransactionCategory;
 
 /** What the user types into a transaction form; the amount is unsigned, the direction gives its sign. */
 export interface TransactionDraft {
   amount: string;
   bookedOn: string;
+  category: CategoryChoice;
   description: string;
   direction: TransactionDirection;
   note: string;
@@ -21,13 +25,14 @@ export const descriptionMaxLength = 200;
 export const noteMaxLength = 1000;
 
 export function emptyDraft(bookedOn: string): TransactionDraft {
-  return { amount: '', bookedOn, description: '', direction: 'expense', note: '' };
+  return { amount: '', bookedOn, category: 'automatic', description: '', direction: 'expense', note: '' };
 }
 
 export function draftOf(transaction: Transaction): TransactionDraft {
   return {
     amount: String(Math.abs(transaction.amount)),
     bookedOn: transaction.bookedOn,
+    category: transaction.categorySource === 'manual' ? transaction.category : 'automatic',
     description: transaction.description,
     direction: transaction.amount < 0 ? 'expense' : 'income',
     note: transaction.note ?? '',
@@ -60,6 +65,7 @@ export function readDraft(draft: TransactionDraft): DraftResult {
     values: {
       amount: draft.direction === 'expense' ? -amount : amount,
       bookedOn: draft.bookedOn,
+      category: draft.category === 'automatic' ? null : draft.category,
       description: draft.description.trim(),
       note: draft.note.trim() || null,
     },

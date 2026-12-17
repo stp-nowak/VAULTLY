@@ -5,7 +5,7 @@ import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { accountsQueryOptions } from '@/domain/account';
-import type { TransactionFilters } from '@/domain/transaction';
+import { useCategoryOptions, type TransactionFilters } from '@/domain/transaction';
 import { RecordTransactionButton } from '@/features/transaction/record';
 import { TransactionList } from '@/widgets/transaction-list';
 
@@ -15,10 +15,13 @@ interface TransactionsPageProps {
 }
 
 const allAccounts = '';
+const allCategories = '';
 
 export function TransactionsPage({ filters, onFiltersChange }: TransactionsPageProps) {
   const { t } = useTranslation('pages/transactions');
   const accountLabelId = useId();
+  const categoryLabelId = useId();
+  const categoryOptions = useCategoryOptions();
   const allAccountsQuery = useQuery(accountsQueryOptions(true));
   const accounts = allAccountsQuery.data ?? [];
   const openAccounts = accounts.filter((account) => account.closedAt === null);
@@ -46,7 +49,7 @@ export function TransactionsPage({ filters, onFiltersChange }: TransactionsPageP
         <h3 className="text-2xl" id="transactions-heading">
           {t('list')}
         </h3>
-        <div className="grid gap-4 sm:grid-cols-3" role="search">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4" role="search">
           <div className="grid gap-1.5">
             <span className="text-xs font-bold tracking-label text-muted uppercase" id={accountLabelId}>
               {t('filters.account')}
@@ -59,6 +62,17 @@ export function TransactionsPage({ filters, onFiltersChange }: TransactionsPageP
                 ...accounts.map((account) => ({ label: account.name, value: account.id })),
               ]}
               value={filters.accountId ?? allAccounts}
+            />
+          </div>
+          <div className="grid gap-1.5">
+            <span className="text-xs font-bold tracking-label text-muted uppercase" id={categoryLabelId}>
+              {t('filters.category')}
+            </span>
+            <Select
+              aria-labelledby={categoryLabelId}
+              onValueChange={(category) => change('category', category)}
+              options={[{ label: t('filters.allCategories'), value: allCategories }, ...categoryOptions]}
+              value={filters.category ?? allCategories}
             />
           </div>
           <TextField

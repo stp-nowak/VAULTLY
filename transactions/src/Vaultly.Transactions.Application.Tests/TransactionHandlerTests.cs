@@ -7,6 +7,7 @@ using Vaultly.Core.Amounts;
 using Vaultly.Core.Testing;
 using Vaultly.Transactions.Application.Features.Accounts.TrackAccountClosed;
 using Vaultly.Transactions.Application.Features.Accounts.TrackAccountOpened;
+using Vaultly.Transactions.Application.Features.Categories;
 using Vaultly.Transactions.Application.Features.Postings;
 using Vaultly.Transactions.Application.Features.Postings.ConfirmPosting;
 using Vaultly.Transactions.Application.Features.Postings.DeclinePosting;
@@ -15,6 +16,7 @@ using Vaultly.Transactions.Application.Features.Transactions.ChangeTransaction;
 using Vaultly.Transactions.Application.Features.Transactions.DeleteTransaction;
 using Vaultly.Transactions.Application.Features.Transactions.RecordTransaction;
 using Vaultly.Transactions.Domain.Accounts;
+using Vaultly.Transactions.Domain.Categories;
 using Vaultly.Transactions.Domain.Transactions;
 
 namespace Vaultly.Transactions.Application.Tests;
@@ -32,6 +34,7 @@ public sealed class TransactionHandlerTests
     private Mock<IAccountRepository> _accounts = null!;
     private Mock<ITransactionRepository> _transactions = null!;
     private Mock<IUnitOfWork> _unitOfWork = null!;
+    private AutomaticCategories _categories = null!;
 
     [SetUp]
     public void SetUp()
@@ -47,6 +50,7 @@ public sealed class TransactionHandlerTests
             .ReturnsAsync(() => _transaction);
         _transactions.Setup(x => x.GetAsync(It.IsAny<TransactionId>(), It.IsAny<CancellationToken>())).ReturnsAsync(() => _transaction);
         _unitOfWork = new Mock<IUnitOfWork>();
+        _categories = new AutomaticCategories(Mock.Of<ICounterpartyCategoryRepository>());
     }
 
     [Test]
@@ -66,14 +70,14 @@ public sealed class TransactionHandlerTests
     [Test]
     public void Record_OnAnUnknownOrForeignAccount_IsNotFound()
     {
-        var handler = new RecordTransactionHandler(_accounts.Object, _transactions.Object, _unitOfWork.Object, new FixedTime(Now));
+        var handler = new RecordTransactionHandler(_accounts.Object, _transactions.Object, _categories, _unitOfWork.Object, new FixedTime(Now));
 
         Assert.Multiple(() =>
         {
             Assert.ThrowsAsync<AccountNotFoundException>(() => handler.Handle(
-                new RecordTransactionCommand(Guid.NewGuid(), AccountGuid, -50m, Day, "Shop", null), CancellationToken.None));
+                new RecordTransactionCommand(Guid.NewGuid(), AccountGuid, -50m, Day, "Shop", null, null), CancellationToken.None));
             Assert.ThrowsAsync<AccountNotFoundException>(() => handler.Handle(
-                new RecordTransactionCommand(Owner, Guid.NewGuid(), -50m, Day, "Shop", null), CancellationToken.None));
+                new RecordTransactionCommand(Owner, Guid.NewGuid(), -50m, Day, "Shop", null, null), CancellationToken.None));
         });
         _unitOfWork.Verify(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
     }
@@ -83,11 +87,11 @@ public sealed class TransactionHandlerTests
     {
         await Record();
         await Confirm();
-        var change = new ChangeTransactionHandler(_transactions.Object, _unitOfWork.Object);
+        var change = new ChangeTransactionHandler(_transactions.Object, _categories, _unitOfWork.Object);
         var delete = new DeleteTransactionHandler(_transactions.Object, _unitOfWork.Object);
 
-        var descriptionOnly = await change.Handle(new ChangeTransactionCommand(Owner, _transaction!.Id.Value, -50m, Day, "Groceries", null), CancellationToken.None);
-        var newAmount = await change.Handle(new ChangeTransactionCommand(Owner, _transaction.Id.Value, -80m, Day, "Groceries", null), CancellationToken.None);
+        var descriptionOnly = await change.Handle(new ChangeTransactionCommand(Owner, _transaction!.Id.Value, -50m, Day, "Groceries", null, null), CancellationToken.None);
+        var newAmount = await change.Handle(new ChangeTransactionCommand(Owner, _transaction.Id.Value, -80m, Day, "Groceries", null, null), CancellationToken.None);
         await Confirm();
         var deletion = await delete.Handle(new DeleteTransactionCommand(Owner, _transaction.Id.Value), CancellationToken.None);
 
@@ -102,10 +106,10 @@ public sealed class TransactionHandlerTests
     [Test]
     public void ChangingAnUnknownTransaction_IsNotFound()
     {
-        var change = new ChangeTransactionHandler(_transactions.Object, _unitOfWork.Object);
+        var change = new ChangeTransactionHandler(_transactions.Object, _categories, _unitOfWork.Object);
 
         Assert.ThrowsAsync<TransactionNotFoundException>(() =>
-            change.Handle(new ChangeTransactionCommand(Owner, Guid.NewGuid(), -50m, Day, "Shop", null), CancellationToken.None));
+            change.Handle(new ChangeTransactionCommand(Owner, Guid.NewGuid(), -50m, Day, "Shop", null, null), CancellationToken.None));
     }
 
     [Test]
@@ -165,8 +169,8 @@ public sealed class TransactionHandlerTests
 
     private async Task<Guid> Record()
     {
-        var handler = new RecordTransactionHandler(_accounts.Object, _transactions.Object, _unitOfWork.Object, new FixedTime(Now));
-        return await handler.Handle(new RecordTransactionCommand(Owner, AccountGuid, -50m, Day, "Shop", null), CancellationToken.None);
+        var handler = new RecordTransactionHandler(_accounts.Object, _transactions.Object, _categories, _unitOfWork.Object, new FixedTime(Now));
+        return await handler.Handle(new RecordTransactionCommand(Owner, AccountGuid, -50m, Day, "Shop", null, null), CancellationToken.None);
     }
 
     private Task Confirm()

@@ -1,5 +1,6 @@
 using Vaultly.Transactions.Application.Features.Transactions.GetTransactions;
 using Vaultly.Transactions.Domain.Accounts;
+using Vaultly.Transactions.Domain.Categories;
 using Vaultly.Transactions.Domain.Transactions;
 
 namespace Vaultly.Transactions.Application.Features.Transactions;
@@ -15,6 +16,7 @@ public interface ITransactionReadService
         AccountId? accountId,
         DateOnly? from,
         DateOnly? to,
+        TransactionCategory? category,
         TransactionsCursor? after,
         int limit,
         CancellationToken cancellationToken);

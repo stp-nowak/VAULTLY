@@ -11,9 +11,10 @@ applied there by the posting saga ([`docs/architecture/transaction-posting.md`](
 | Transactions | Record one on an open account of the user (signed amount in the account's currency, day, description, optional note), change it, delete it, list (by account and days), show one |
 | Ownership | A transaction belongs to the token's `sub`; another user's transaction or account answers 404 |
 | Posting saga | Recording, changing amount or day, and deleting are steps that Accounts applies to the balance (`PostTransaction`); the transaction is `pending` until Accounts answers and takes no other step meanwhile. A declined step is undone: a new transaction becomes `rejected` (it can only be deleted), a change goes back to the posted amount and day, a deletion back to `posted`. Description and note change at once |
+| Categories | Every transaction has one of the fixed `TransactionCategory` values. Unless the user picks it, it is found automatically: the user's decision for the counterparty (`CounterpartyCategory`), then `BuiltInCategoryRules`, else `other`. The user's choice (`categorySource: manual`) is never replaced automatically. A category never touches the balance, so it changes at once in every status, without the saga. The counterparty is the simplified description (`Counterparty`: no case, accents, punctuation or words with digits). Transactions recorded before categories get one after startup (`ExistingTransactionsCategorizer`) |
 | Accounts | A copy of each account (owner, currency, closed) kept from Accounts' `AccountOpened` / `AccountClosed`, older versions ignored; an account Transactions has not heard of yet answers 404 |
 
-Not here: balances and their history (`../accounts`), categories, tags, search, recurring detection, bank imports
+Not here: balances and their history (`../accounts`), tags, search, recurring detection, bank imports
 (`./bank-sync` later), transfers between accounts.
 
 ## Endpoints
@@ -23,10 +24,11 @@ transaction or account, 409 closed account, a pending or rejected transaction, o
 
 | Endpoint | Purpose |
 |---|---|
-| `GET /transactions?accountId=&from=&to=&limit=&cursor=` | One page of the user's transactions (deleted ones left out), newest day first and, within a day, newest recorded first: `{ items, nextCursor }`. `limit` 1–200 (default 50); pass `nextCursor` back as `cursor` for the next page, `null` on the last. An invalid cursor or limit is 400 |
-| `POST /transactions` `{ accountId, amount, bookedOn, description, note }` | Records one; 201 with it (`status: pending`) and `Location` |
+| `GET /transactions?accountId=&from=&to=&category=&limit=&cursor=` | One page of the user's transactions (deleted ones left out), newest day first and, within a day, newest recorded first: `{ items, nextCursor }`. `limit` 1–200 (default 50); pass `nextCursor` back as `cursor` for the next page, `null` on the last. An invalid cursor, limit or category is 400 |
+| `POST /transactions` `{ accountId, amount, bookedOn, description, note, category }` | Records one (`category: null` = automatic); 201 with it (`status: pending`) and `Location` |
 | `GET /transactions/{id}` | One transaction: `status` (`pending` / `posted` / `rejected`), `pendingStep`, `declineReason` |
-| `PUT /transactions/{id}` `{ amount, bookedOn, description, note }` | 202 when the amount or day changed (pending), 204 when only the text did |
+| `PUT /transactions/{id}` `{ amount, bookedOn, description, note, category }` | 202 when the amount or day changed (pending), 204 otherwise; `category: null` = automatic again |
+| `PUT /transactions/{id}/category` `{ category, applyToCounterparty }` | 204, in every status; with `applyToCounterparty` also for the counterparty's other transactions, past and future, except those the user categorized |
 | `DELETE /transactions/{id}` | 202 for a posted transaction (pending until Accounts takes it off), 204 for a rejected one |
 | `GET /health/live`, `/health/ready` | Anonymous; ready = the database answers |
 
@@ -56,6 +58,8 @@ transactions/src/
 │   ├── Transactions/                   # Transaction aggregate (steps, compensation), TransactionId, OwnerId,
 │   │                                   #   TransactionDescription, TransactionNote, TransactionStatus, PostingStep,
 │   │                                   #   DeclineReason, PostingRequested, ITransactionRepository; Exceptions/
+│   ├── Categories/                     # TransactionCategory, CategorySource, Counterparty, BuiltInCategoryRules,
+│   │                                   #   CounterpartyCategory (a user's decision), ICounterpartyCategoryRepository
 │   └── Accounts/                       # Account (copy of Accounts' account), AccountId, AccountClosedException,
 │                                       #   IAccountRepository
 ├── Vaultly.Transactions.Application/
@@ -63,11 +67,13 @@ transactions/src/
 │       ├── Transactions/               # TransactionDto, ITransactionReadService, TransactionNotFoundException,
 │       │                               #   PostingRequestedHandler (starts the saga); RecordTransaction,
 │       │                               #   ChangeTransaction, DeleteTransaction, GetTransactions, GetTransaction
+│       ├── Categories/                 # AutomaticCategories (finds a category); ChangeCategory, CategorizeExisting
 │       ├── Postings/                   # StartPosting (saga's first message); ConfirmPosting, DeclinePosting
 │       └── Accounts/                   # TrackAccountOpened, TrackAccountClosed
 ├── Vaultly.Transactions.Infrastructure/
 │   ├── Transactions/                   # TransactionRepository, TransactionReadService, TransactionConfiguration
 │   ├── Accounts/                       # AccountRepository, AccountConfiguration, AccountEventsMessageHandler
+│   ├── Categories/                     # CounterpartyCategoryRepository and its mapping, ExistingTransactionsCategorizer
 │   ├── Postings/                       # TransactionPostingSaga, PostingSagaData, PostingTimedOut
 │   └── Persistence/                    # TransactionsDbContext, design-time factory, migrations
 ├── Vaultly.Transactions.Api/           # Minimal API → ISender; Endpoints/, Http/ (JSON, problems, health), Contracts/
