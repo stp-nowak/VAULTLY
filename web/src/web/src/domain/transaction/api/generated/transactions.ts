@@ -23,12 +23,23 @@ export type TransactionCategory =
   | 'bank_fees'
   | 'other';
 export type DeclineReason = 'account_not_found' | 'account_closed' | 'currency_mismatch' | null;
+export type IFormFile = string;
+export type StatementLineProblem =
+  'invalid_date' | 'invalid_amount' | 'invalid_reference' | 'missing_description' | 'currency_mismatch';
 export type PostingStep = 'record' | 'change' | 'delete' | null;
+export type StatementFormat = 'ing';
+export type StatementImportStatus = 'pending' | 'posted' | 'rejected' | 'reverting' | 'reverted';
+export type StatementLineMatch = 'new' | 'duplicate' | 'possible_duplicate';
+export type TransactionSource = 'manual' | 'statement';
 export type TransactionStatus = 'pending' | 'posted' | 'rejected' | 'deleted';
 
 export interface ChangeCategoryRequest {
   category: TransactionCategory;
   applyToCounterparty: boolean;
+}
+
+export interface ChangeNoteRequest {
+  note: null | string;
 }
 
 export interface ChangeTransactionRequest {
@@ -37,6 +48,11 @@ export interface ChangeTransactionRequest {
   description: string;
   note: null | string;
   category: null | TransactionCategory;
+}
+
+export interface InvalidLineDto {
+  lineNumber: number;
+  problem: StatementLineProblem;
 }
 
 export interface RecordTransactionRequest {
@@ -48,13 +64,48 @@ export interface RecordTransactionRequest {
   category: null | TransactionCategory;
 }
 
+export interface StatementImportDto {
+  id: string;
+  accountId: string;
+  format: StatementFormat;
+  from: string;
+  to: string;
+  transactionCount: number;
+  status: StatementImportStatus;
+  declineReason: null | DeclineReason;
+  importedAt: string;
+}
+
+export interface StatementPreviewDto {
+  format: StatementFormat;
+  currency: string;
+  lines: StatementPreviewLineDto[];
+  invalidLines: InvalidLineDto[];
+  holdCount: number;
+  closingBalance: null | number;
+}
+
+export interface StatementPreviewLineDto {
+  lineNumber: number;
+  bookedOn: string;
+  transactedOn: string;
+  amount: number;
+  description: string;
+  title: null | string;
+  category: TransactionCategory;
+  match: StatementLineMatch;
+}
+
 export interface TransactionDto {
   id: string;
   accountId: string;
+  source: TransactionSource;
   amount: number;
   currency: string;
   bookedOn: string;
+  transactedOn: null | string;
   description: string;
+  title: null | string;
   note: null | string;
   category: TransactionCategory;
   categorySource: CategorySource;

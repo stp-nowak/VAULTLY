@@ -25,6 +25,9 @@ interface FakeTransaction {
   pendingStep: 'change' | 'delete' | 'record' | null;
   postedAmount: number;
   recordedAt: string;
+  source: 'manual' | 'statement';
+  title: string | null;
+  transactedOn: string | null;
   seenPending?: boolean;
   sequence: number;
   status: 'deleted' | 'pending' | 'posted' | 'rejected';
@@ -211,7 +214,10 @@ export function startFakeMoneyApi() {
         postedAmount: 0,
         recordedAt: '2026-11-28T10:00:00Z',
         sequence,
+        source: 'manual',
         status: 'pending',
+        title: null,
+        transactedOn: null,
       };
       transactions.push(transaction);
       return HttpResponse.json(transactionDto(transaction), { status: 201 });
@@ -300,7 +306,10 @@ export function startFakeMoneyApi() {
         postedAmount: rejected ? 0 : amount,
         recordedAt: '2026-11-28T10:00:00Z',
         sequence,
+        source: 'manual',
         status: rejected ? 'rejected' : 'posted',
+        title: null,
+        transactedOn: null,
       });
     },
     closeAccount(id: string) {

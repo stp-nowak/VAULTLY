@@ -1,6 +1,3 @@
-using System.Globalization;
-using System.Text;
-
 using Vaultly.Transactions.Domain.Transactions;
 
 namespace Vaultly.Transactions.Domain.Categories;
@@ -19,33 +16,16 @@ public sealed record Counterparty
 
     public static Counterparty Of(TransactionDescription description)
     {
-        var words = Simplify(description.Value).Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var words = SimplifiedText.Of(description.Value).Value.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         var named = words.Where(word => !word.Any(char.IsDigit)).ToArray();
         var key = string.Join(' ', named.Length > 0 ? named : words);
         return new Counterparty(key.Length > 0 ? key : description.Value);
     }
 
+    /// <summary>The key under which a decision is remembered for the other side's account number.</summary>
+    public static Counterparty Of(CounterpartyAccount account) => new(account.Value);
+
     public static Counterparty FromKey(string key) => new(key);
 
-    /// <summary>Whether <paramref name="phrase"/>, itself a simplified text, occurs as whole words.</summary>
-    public bool Mentions(string phrase) => $" {Value} ".Contains($" {phrase} ", StringComparison.Ordinal);
-
     public override string ToString() => Value;
-
-    private static string Simplify(string text)
-    {
-        var simplified = new StringBuilder(text.Length);
-        foreach (var character in text.ToLowerInvariant().Normalize(NormalizationForm.FormD))
-        {
-            if (CharUnicodeInfo.GetUnicodeCategory(character) == UnicodeCategory.NonSpacingMark)
-            {
-                continue;
-            }
-
-            // Unlike the other Polish letters, ł has no decomposed form.
-            simplified.Append(character == 'ł' ? 'l' : char.IsLetterOrDigit(character) ? character : ' ');
-        }
-
-        return simplified.ToString();
-    }
 }

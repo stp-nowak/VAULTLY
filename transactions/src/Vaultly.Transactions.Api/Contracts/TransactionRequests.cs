@@ -23,3 +23,6 @@ public sealed record ChangeTransactionRequest(
 
 /// <param name="ApplyToCounterparty">Also for the counterparty's other transactions, past and future.</param>
 public sealed record ChangeCategoryRequest([property: JsonRequired] TransactionCategory Category, bool ApplyToCounterparty);
+
+/// <param name="Note"><c>null</c> or empty removes it.</param>
+public sealed record ChangeNoteRequest(string? Note);

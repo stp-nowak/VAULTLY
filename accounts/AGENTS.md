@@ -12,6 +12,7 @@ route `/accounts`, cluster and token audience `accounts`), built on `../core`; r
 | Ownership | An account belongs to the token's `sub`; another user's account answers 404, never 403, so nobody learns which accounts exist |
 | Balance | Signed, debt is negative; starts at the opening balance and changes only through transactions (`../transactions`), never set by hand |
 | Postings | Takes `PostTransaction` (record, change or delete one transaction) from Transactions' posting saga and answers `TransactionPosted`, or `TransactionDeclined` when the account is unknown or foreign, closed, or in another currency. One `Posting` per transaction remembers what it adds to the balance and the last applied step, so a repeated step only repeats the answer ([`docs/architecture/transaction-posting.md`](../docs/architecture/transaction-posting.md)) |
+| Statement postings | `PostStatement` records or reverts all transactions of a statement import in one commit, or none (`StatementPosted` / `StatementDeclined`). Those up to the day the account was opened only extend the history back: the opening balance moves and the current balance stays |
 | Balance history | The balance at the end of each day with a transaction, from the opening balance |
 | Net worth | Per currency of the open accounts: assets (positive balances), liabilities (debts as a positive amount), their difference; no exchange rates |
 | Events for other services | `AccountOpened` (owner, currency), `AccountClosed`, both with the account's version, published from `Vaultly.Accounts.PublicTypes/Events` through Rebus (queue `accounts`) |
@@ -59,18 +60,18 @@ accounts/src/
 │   │                                   #   AccountType, AccountClosedException, IAccountRepository; Events/
 │   └── Postings/                       # Posting (what one transaction adds to the balance), TransactionId, IPostingRepository
 ├── Vaultly.Accounts.PublicTypes/       # Events/ other services subscribe to: AccountOpened, AccountClosed;
-│                                       #   Commands/: PostTransaction and its replies TransactionPosted, TransactionDeclined
+│                                       #   Commands/: PostTransaction, PostStatement and their replies
 ├── Vaultly.Accounts.Application/       # CQRS on Vaultly.Core.Messaging
 │   └── Features/
 │       ├── Accounts/                   # AccountDto, IAccountReadService, AccountNotFoundException (shared by the area),
 │       │                               #   AccountEventsPublisher; OpenAccount, RenameAccount, CloseAccount,
 │       │                               #   GetAccounts, GetAccount, GetBalanceHistory
-│       ├── Postings/PostTransaction/   # applies one step; returns the decline reason or null
+│       ├── Postings/                   # PostTransaction, PostStatement: apply one step; return the decline reason or null
 │       └── NetWorth/GetNetWorth/       # Query, Handler, CurrencyNetWorthDto, INetWorthReadService
 ├── Vaultly.Accounts.Infrastructure/    # EF Core (Npgsql)
 │   ├── Accounts/                       # AccountRepository, AccountReadService, AccountConfiguration
 │   ├── Postings/                       # PostingRepository, PostingConfiguration, BalanceHistoryReadService,
-│   │                                   #   PostTransactionMessageHandler (Rebus: command in, reply out)
+│   │                                   #   PostTransaction- and PostStatementMessageHandler (Rebus: command in, reply out)
 │   └── Persistence/                    # AccountsDbContext, design-time factory, migrations
 ├── Vaultly.Accounts.Api/               # Minimal API → ISender; Endpoints/, Http/ (JSON, problems, health), Contracts/
 ├── Vaultly.Accounts.Domain.Tests/

@@ -24,6 +24,7 @@ public sealed class Account : AggregateRoot
 
     public Currency Currency { get; private set; } = null!;
 
+    /// <summary>The balance before the oldest transaction of the account's history.</summary>
     public decimal OpeningBalance { get; private set; }
 
     public decimal Balance { get; private set; }
@@ -84,6 +85,23 @@ public sealed class Account : AggregateRoot
     {
         EnsureOpen();
         Balance += newEffect - previousEffect;
+        Version++;
+    }
+
+    /// <summary>
+    /// Whether the opening balance already includes what was booked on <paramref name="day"/>: every day up to and
+    /// including the one the account was opened on.
+    /// </summary>
+    public bool IsBeforeOpening(DateOnly day) => day <= DateOnly.FromDateTime(OpenedAt.UtcDateTime);
+
+    /// <summary>
+    /// Like <see cref="ApplyPosting"/> for a transaction from before the account was opened: the balance stays, the
+    /// opening balance moves to what it was before that transaction.
+    /// </summary>
+    public void ExtendHistory(decimal previousEffect, decimal newEffect)
+    {
+        EnsureOpen();
+        OpeningBalance -= newEffect - previousEffect;
         Version++;
     }
 

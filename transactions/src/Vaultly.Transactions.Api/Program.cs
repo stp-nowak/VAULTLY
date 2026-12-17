@@ -9,8 +9,8 @@ using Vaultly.Transactions.Application;
 using Vaultly.Transactions.Infrastructure;
 using Vaultly.Transactions.Infrastructure.Persistence;
 
-// Vaultly Transactions: the transactions users enter on their manual accounts. Reached only through the gateway,
-// which sends an internal token issued for this service (audience "transactions").
+// Vaultly Transactions: the transactions users enter on their manual accounts or import from bank statements.
+// Reached only through the gateway, which sends an internal token issued for this service (audience "transactions").
 var builder = WebApplication.CreateBuilder(args);
 
 Log.Logger = new LoggerConfiguration()
@@ -46,6 +46,7 @@ app.UseAuthorization();
 
 app.MapTransactionsHealth();
 app.MapTransactionEndpoints();
+app.MapStatementImportEndpoints();
 
 app.Run();
 

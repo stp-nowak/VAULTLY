@@ -9,6 +9,7 @@ using Vaultly.Core.Authentication;
 using Vaultly.Transactions.Api.Contracts;
 using Vaultly.Transactions.Application.Features.Categories.ChangeCategory;
 using Vaultly.Transactions.Application.Features.Transactions;
+using Vaultly.Transactions.Application.Features.Transactions.ChangeNote;
 using Vaultly.Transactions.Application.Features.Transactions.ChangeTransaction;
 using Vaultly.Transactions.Application.Features.Transactions.DeleteTransaction;
 using Vaultly.Transactions.Application.Features.Transactions.GetTransaction;
@@ -32,6 +33,7 @@ public static class TransactionEndpoints
         transactions.MapGet("/{id:guid}", GetTransactionAsync);
         transactions.MapPut("/{id:guid}", ChangeTransactionAsync);
         transactions.MapPut("/{id:guid}/category", ChangeCategoryAsync);
+        transactions.MapPut("/{id:guid}/note", ChangeNoteAsync);
         transactions.MapDelete("/{id:guid}", DeleteTransactionAsync);
         return app;
     }
@@ -78,6 +80,13 @@ public static class TransactionEndpoints
     {
         await sender.Send(
             new ChangeCategoryCommand(user.GetUserId(), id, request.Category, request.ApplyToCounterparty), cancellationToken);
+        return TypedResults.NoContent();
+    }
+
+    internal static async Task<NoContent> ChangeNoteAsync(
+        Guid id, ChangeNoteRequest request, ClaimsPrincipal user, ISender sender, CancellationToken cancellationToken)
+    {
+        await sender.Send(new ChangeNoteCommand(user.GetUserId(), id, request.Note), cancellationToken);
         return TypedResults.NoContent();
     }
 

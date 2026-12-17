@@ -254,6 +254,7 @@
 
 **Transaction Service**
 - Manual transactions on manual accounts: record, change, delete; Accounts applies each to the balance through a saga ✅
+- Bank statement import (CSV, so far ING Bank Śląski): preview, duplicates, revert; API ✅
 - Transaction ingestion from Bank Sync (via RabbitMQ)
 - Auto-categorization engine (rule-based first, then improvable) ✅
 - Merchant name enrichment
@@ -264,6 +265,7 @@
 - CSV export
 
 **Frontend**
+- Statement import: choose a file, preview, revert
 - Bank connection flow (Plaid Link widget embedded)
 - Connected accounts list with balances
 - Transaction feed — unified across all accounts ✅

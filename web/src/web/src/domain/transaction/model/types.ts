@@ -11,7 +11,7 @@ import type {
 
 export type { TransactionCategory, TransactionStatus };
 
-/** A transaction the user entered on a manual account (Transactions service). The amount is signed. */
+/** A transaction the user entered on a manual account or imported from a statement. The amount is signed. */
 export type Transaction = TransactionDto;
 
 /** The change Accounts is applying to the balance while the transaction is pending. */

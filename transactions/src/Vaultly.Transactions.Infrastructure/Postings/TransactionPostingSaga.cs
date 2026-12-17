@@ -12,9 +12,6 @@ using Vaultly.Transactions.Application.Features.Postings.ConfirmPosting;
 using Vaultly.Transactions.Application.Features.Postings.DeclinePosting;
 using Vaultly.Transactions.Domain.Transactions;
 
-using AccountsDeclineReason = Vaultly.Accounts.PublicTypes.Commands.DeclineReason;
-using DeclineReason = Vaultly.Transactions.Domain.Transactions.DeclineReason;
-
 namespace Vaultly.Transactions.Infrastructure.Postings;
 
 /// <summary>
@@ -67,7 +64,7 @@ public sealed class TransactionPostingSaga(IBus bus, ISender sender, ILogger<Tra
 
     public async Task Handle(TransactionDeclined message)
     {
-        await sender.Send(new DeclinePostingCommand(message.TransactionId, message.StepId, ToDomain(message.Reason)));
+        await sender.Send(new DeclinePostingCommand(message.TransactionId, message.StepId, message.Reason.ToDomain()));
         MarkAsComplete();
     }
 
@@ -105,13 +102,5 @@ public sealed class TransactionPostingSaga(IBus bus, ISender sender, ILogger<Tra
         PostingStep.Change => PostingOperation.Change,
         PostingStep.Delete => PostingOperation.Delete,
         _ => throw new ArgumentOutOfRangeException(nameof(step), step, null)
-    };
-
-    private static DeclineReason ToDomain(AccountsDeclineReason reason) => reason switch
-    {
-        AccountsDeclineReason.AccountNotFound => DeclineReason.AccountNotFound,
-        AccountsDeclineReason.AccountClosed => DeclineReason.AccountClosed,
-        AccountsDeclineReason.CurrencyMismatch => DeclineReason.CurrencyMismatch,
-        _ => throw new ArgumentOutOfRangeException(nameof(reason), reason, null)
     };
 }

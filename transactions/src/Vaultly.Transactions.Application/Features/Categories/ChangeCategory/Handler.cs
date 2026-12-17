@@ -28,6 +28,20 @@ public sealed class ChangeCategoryHandler(
     private async Task ApplyToCounterpartyAsync(Transaction transaction, CancellationToken cancellationToken)
     {
         var counterparty = transaction.Counterparty ?? Counterparty.Of(transaction.Description);
+        await RememberAsync(transaction, counterparty, cancellationToken);
+        if (transaction.CounterpartyAccount is { } account && await BelongsOnlyToAsync(counterparty, transaction.OwnerId, account, cancellationToken))
+        {
+            await RememberAsync(transaction, Counterparty.Of(account), cancellationToken);
+        }
+
+        foreach (var other in await transactions.GetWithCounterpartyAsync(transaction.OwnerId, counterparty, cancellationToken))
+        {
+            other.Categorize(transaction.Category);
+        }
+    }
+
+    private async Task RememberAsync(Transaction transaction, Counterparty counterparty, CancellationToken cancellationToken)
+    {
         var remembered = await counterpartyCategories.GetAsync(transaction.OwnerId, counterparty, cancellationToken);
         if (remembered is null)
         {
@@ -37,10 +51,11 @@ public sealed class ChangeCategoryHandler(
         {
             remembered.Change(transaction.Category);
         }
-
-        foreach (var other in await transactions.GetWithCounterpartyAsync(transaction.OwnerId, counterparty, cancellationToken))
-        {
-            other.Categorize(transaction.Category);
-        }
     }
+
+    // Payment operators collect for many shops on one account, so such an account says nothing about the category.
+    private async Task<bool> BelongsOnlyToAsync(
+        Counterparty counterparty, OwnerId ownerId, CounterpartyAccount account, CancellationToken cancellationToken)
+        => (await transactions.GetWithCounterpartyAccountAsync(ownerId, account, cancellationToken))
+            .All(x => x.Counterparty == counterparty);
 }
