@@ -1,12 +1,14 @@
+using Vaultly.Transactions.Domain.Transactions;
+
 namespace Vaultly.Transactions.Domain.Categories;
 
 /// <summary>
-/// Recognizes well-known shops, services and bank operations in a counterparty. The longest phrase found decides, so
+/// Recognizes well-known shops, services and bank operations in a transaction's description and title. The longest phrase found decides, so
 /// <c>uber eats</c> goes before <c>uber</c>.
 /// </summary>
 public static class BuiltInCategoryRules
 {
-    /// <summary>Phrases spelled as in a <see cref="Counterparty"/>: lower case, no accents, punctuation or digits.</summary>
+    /// <summary>Phrases spelled as a <see cref="SimplifiedText"/>: lower case, no accents or punctuation.</summary>
     public static readonly IReadOnlyDictionary<TransactionCategory, string[]> Phrases =
         new Dictionary<TransactionCategory, string[]>
         {
@@ -110,12 +112,13 @@ public static class BuiltInCategoryRules
             .ThenBy(rule => rule.Phrase, StringComparer.Ordinal)
     ];
 
-    /// <summary>The category of the counterparty, or <see cref="TransactionCategory.Other"/> when no rule knows it.</summary>
-    public static TransactionCategory Match(Counterparty counterparty, decimal amount)
+    /// <summary>The category the text points to, or <see cref="TransactionCategory.Other"/> when no rule knows it.</summary>
+    public static TransactionCategory Match(TransactionDescription description, TransactionTitle? title, decimal amount)
     {
+        var text = SimplifiedText.Of($"{description.Value} {title?.Value}");
         foreach (var (phrase, category) in LongestFirst)
         {
-            if ((amount > 0 || !IncomeOnly.Contains(category)) && counterparty.Mentions(phrase))
+            if ((amount > 0 || !IncomeOnly.Contains(category)) && text.Mentions(phrase))
             {
                 return category;
             }

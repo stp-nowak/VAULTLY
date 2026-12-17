@@ -16,7 +16,7 @@ partial class TransactionsDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261217202620_AddTransactionCategories";
+    public override string LastMigrationId => "20261217205818_AddStatementImports";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -71,6 +71,63 @@ partial class TransactionsDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("CounterpartyCategories");
             });
 
+        modelBuilder.Entity("Vaultly.Transactions.Domain.StatementImports.StatementImport", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("AccountId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Currency")
+                    .IsRequired()
+                    .HasMaxLength(3)
+                    .HasColumnType("character(3)")
+                    .IsFixedLength();
+
+                b.Property<string>("DeclineReason")
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)");
+
+                b.Property<string>("Format")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)");
+
+                b.Property<DateOnly>("From")
+                    .HasColumnType("date");
+
+                b.Property<DateTimeOffset>("ImportedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid>("OwnerId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid?>("PendingStepId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)");
+
+                b.Property<DateOnly>("To")
+                    .HasColumnType("date");
+
+                b.Property<int>("TransactionCount")
+                    .HasColumnType("integer");
+
+                b.Property<int>("Version")
+                    .IsConcurrencyToken()
+                    .HasColumnType("integer");
+
+                b.HasKey("Id");
+
+                b.HasIndex("OwnerId", "ImportedAt");
+
+                b.ToTable("StatementImports");
+            });
+
         modelBuilder.Entity("Vaultly.Transactions.Domain.Transactions.Transaction", b =>
             {
                 b.Property<Guid>("Id")
@@ -82,6 +139,10 @@ partial class TransactionsDbContextModelSnapshot : ModelSnapshot
                 b.Property<decimal>("Amount")
                     .HasPrecision(19, 4)
                     .HasColumnType("numeric(19,4)");
+
+                b.Property<string>("BankReference")
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)");
 
                 b.Property<DateOnly>("BookedOn")
                     .HasColumnType("date");
@@ -100,6 +161,10 @@ partial class TransactionsDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(200)
                     .HasColumnType("character varying(200)");
 
+                b.Property<string>("CounterpartyAccount")
+                    .HasMaxLength(26)
+                    .HasColumnType("character varying(26)");
+
                 b.Property<string>("Currency")
                     .IsRequired()
                     .HasMaxLength(3)
@@ -114,6 +179,9 @@ partial class TransactionsDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasMaxLength(200)
                     .HasColumnType("character varying(200)");
+
+                b.Property<Guid?>("ImportId")
+                    .HasColumnType("uuid");
 
                 b.Property<string>("Note")
                     .HasMaxLength(1000)
@@ -145,10 +213,22 @@ partial class TransactionsDbContextModelSnapshot : ModelSnapshot
 
                 NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(sequence);
 
+                b.Property<string>("Source")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)");
+
                 b.Property<string>("Status")
                     .IsRequired()
                     .HasMaxLength(20)
                     .HasColumnType("character varying(20)");
+
+                b.Property<string>("Title")
+                    .HasMaxLength(300)
+                    .HasColumnType("character varying(300)");
+
+                b.Property<DateOnly?>("TransactedOn")
+                    .HasColumnType("date");
 
                 b.Property<int>("Version")
                     .IsConcurrencyToken()
@@ -157,6 +237,12 @@ partial class TransactionsDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("Id");
 
                 b.HasIndex("AccountId");
+
+                b.HasIndex("ImportId");
+
+                b.HasIndex("AccountId", "BankReference")
+                    .IsUnique()
+                    .HasFilter("\"BankReference\" IS NOT NULL AND \"Status\" <> 'deleted'");
 
                 b.HasIndex("OwnerId", "Counterparty");
 

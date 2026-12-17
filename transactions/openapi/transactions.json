@@ -219,6 +219,238 @@
           }
         }
       }
+    },
+    "/transactions/{id}/note": {
+      "put": {
+        "tags": [
+          "TransactionEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeNoteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/transactions/imports": {
+      "get": {
+        "tags": [
+          "StatementImportEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "accountId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/StatementImportDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "StatementImportEndpoints"
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "required": [
+                  "accountId",
+                  "file"
+                ],
+                "type": "object",
+                "allOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "accountId": {
+                        "type": "string",
+                        "format": "uuid"
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "file": {
+                        "$ref": "#/components/schemas/IFormFile"
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "includedLines": {
+                        "type": "array",
+                        "items": {
+                          "type": "integer",
+                          "format": "int32"
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatementImportDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/transactions/imports/{id}": {
+      "get": {
+        "tags": [
+          "StatementImportEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatementImportDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/transactions/imports/{id}/revert": {
+      "post": {
+        "tags": [
+          "StatementImportEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Accepted"
+          }
+        }
+      }
+    },
+    "/transactions/imports/preview": {
+      "post": {
+        "tags": [
+          "StatementImportEndpoints"
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "required": [
+                  "accountId",
+                  "file"
+                ],
+                "type": "object",
+                "allOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "accountId": {
+                        "type": "string",
+                        "format": "uuid"
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "file": {
+                        "$ref": "#/components/schemas/IFormFile"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatementPreviewDto"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -241,6 +473,20 @@
           },
           "applyToCounterparty": {
             "type": "boolean"
+          }
+        }
+      },
+      "ChangeNoteRequest": {
+        "required": [
+          "note"
+        ],
+        "type": "object",
+        "properties": {
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -290,6 +536,26 @@
           "currency_mismatch",
           null
         ]
+      },
+      "IFormFile": {
+        "type": "string",
+        "format": "binary"
+      },
+      "InvalidLineDto": {
+        "required": [
+          "lineNumber",
+          "problem"
+        ],
+        "type": "object",
+        "properties": {
+          "lineNumber": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "problem": {
+            "$ref": "#/components/schemas/StatementLineProblem"
+          }
+        }
       },
       "PostingStep": {
         "enum": [
@@ -343,6 +609,180 @@
           }
         }
       },
+      "StatementFormat": {
+        "enum": [
+          "ing"
+        ]
+      },
+      "StatementImportDto": {
+        "required": [
+          "id",
+          "accountId",
+          "format",
+          "from",
+          "to",
+          "transactionCount",
+          "status",
+          "declineReason",
+          "importedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "accountId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "format": {
+            "$ref": "#/components/schemas/StatementFormat"
+          },
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          },
+          "transactionCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "status": {
+            "$ref": "#/components/schemas/StatementImportStatus"
+          },
+          "declineReason": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DeclineReason"
+              }
+            ]
+          },
+          "importedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "StatementImportStatus": {
+        "enum": [
+          "pending",
+          "posted",
+          "rejected",
+          "reverting",
+          "reverted"
+        ]
+      },
+      "StatementLineMatch": {
+        "enum": [
+          "new",
+          "duplicate",
+          "possible_duplicate"
+        ]
+      },
+      "StatementLineProblem": {
+        "enum": [
+          "invalid_date",
+          "invalid_amount",
+          "invalid_reference",
+          "missing_description",
+          "currency_mismatch"
+        ]
+      },
+      "StatementPreviewDto": {
+        "required": [
+          "format",
+          "currency",
+          "lines",
+          "invalidLines",
+          "holdCount",
+          "closingBalance"
+        ],
+        "type": "object",
+        "properties": {
+          "format": {
+            "$ref": "#/components/schemas/StatementFormat"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StatementPreviewLineDto"
+            }
+          },
+          "invalidLines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InvalidLineDto"
+            }
+          },
+          "holdCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "closingBalance": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          }
+        }
+      },
+      "StatementPreviewLineDto": {
+        "required": [
+          "lineNumber",
+          "bookedOn",
+          "transactedOn",
+          "amount",
+          "description",
+          "title",
+          "category",
+          "match"
+        ],
+        "type": "object",
+        "properties": {
+          "lineNumber": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "bookedOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "transactedOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "amount": {
+            "type": "number",
+            "format": "double"
+          },
+          "description": {
+            "type": "string"
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "category": {
+            "$ref": "#/components/schemas/TransactionCategory"
+          },
+          "match": {
+            "$ref": "#/components/schemas/StatementLineMatch"
+          }
+        }
+      },
       "TransactionCategory": {
         "enum": [
           "groceries",
@@ -371,10 +811,13 @@
         "required": [
           "id",
           "accountId",
+          "source",
           "amount",
           "currency",
           "bookedOn",
+          "transactedOn",
           "description",
+          "title",
           "note",
           "category",
           "categorySource",
@@ -393,6 +836,9 @@
             "type": "string",
             "format": "uuid"
           },
+          "source": {
+            "$ref": "#/components/schemas/TransactionSource"
+          },
           "amount": {
             "type": "number",
             "format": "double"
@@ -404,8 +850,21 @@
             "type": "string",
             "format": "date"
           },
+          "transactedOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
           "description": {
             "type": "string"
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
           },
           "note": {
             "type": [
@@ -469,6 +928,12 @@
           }
         }
       },
+      "TransactionSource": {
+        "enum": [
+          "manual",
+          "statement"
+        ]
+      },
       "TransactionStatus": {
         "enum": [
           "pending",
@@ -480,6 +945,9 @@
     }
   },
   "tags": [
+    {
+      "name": "StatementImportEndpoints"
+    },
     {
       "name": "TransactionEndpoints"
     }

@@ -11,4 +11,7 @@ public sealed class PostingRepository(AccountsDbContext dbContext) : IPostingRep
 
     public Task<Posting?> GetAsync(TransactionId transactionId, CancellationToken cancellationToken)
         => dbContext.Postings.SingleOrDefaultAsync(x => x.Id == transactionId, cancellationToken);
+
+    public async Task<IReadOnlyList<Posting>> GetAsync(IReadOnlyCollection<TransactionId> transactionIds, CancellationToken cancellationToken)
+        => await dbContext.Postings.Where(x => transactionIds.Contains(x.Id)).ToListAsync(cancellationToken);
 }

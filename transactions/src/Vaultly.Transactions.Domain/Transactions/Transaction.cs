@@ -2,16 +2,18 @@ using Vaultly.Core;
 using Vaultly.Core.Amounts;
 using Vaultly.Transactions.Domain.Accounts;
 using Vaultly.Transactions.Domain.Categories;
+using Vaultly.Transactions.Domain.StatementImports;
 using Vaultly.Transactions.Domain.Transactions.Exceptions;
 
 namespace Vaultly.Transactions.Domain.Transactions;
 
 /// <summary>
-/// A transaction the user entered on a manual account. Every change of its amount or date, and its deletion, is a
-/// step that Accounts must apply to the account's balance: until Accounts answers the transaction is pending and takes
-/// no other step. If Accounts declines, the step is undone: a new transaction is rejected, a change goes back to the
-/// posted amount and date, a deletion back to posted. Its category never touches the balance, so it changes at once and
-/// in every status.
+/// A transaction on a manual account, entered by the user or imported from a bank statement. Every change of its amount
+/// or date, and its deletion, is a step that Accounts must apply to the account's balance: until Accounts answers the
+/// transaction is pending and takes no other step. If Accounts declines, the step is undone: a new transaction is
+/// rejected, a change goes back to the posted amount and date, a deletion back to posted. Its category never touches the
+/// balance, so it changes at once and in every status. The data of an imported one never changes; it is posted and taken
+/// off with its whole import.
 /// </summary>
 public sealed class Transaction : AggregateRoot
 {
@@ -20,6 +22,11 @@ public sealed class Transaction : AggregateRoot
     }
 
     public TransactionId Id { get; private set; }
+
+    public TransactionSource Source { get; private set; }
+
+    /// <summary>The import that added it, for a statement's transaction.</summary>
+    public StatementImportId? ImportId { get; private set; }
 
     public OwnerId OwnerId { get; private set; }
 
@@ -32,7 +39,16 @@ public sealed class Transaction : AggregateRoot
 
     public DateOnly BookedOn { get; private set; }
 
+    /// <summary>When it happened according to the bank, which may be before <see cref="BookedOn"/>.</summary>
+    public DateOnly? TransactedOn { get; private set; }
+
+    public BankReference? BankReference { get; private set; }
+
     public TransactionDescription Description { get; private set; } = null!;
+
+    public TransactionTitle? Title { get; private set; }
+
+    public CounterpartyAccount? CounterpartyAccount { get; private set; }
 
     public TransactionNote? Note { get; private set; }
 
@@ -78,6 +94,7 @@ public sealed class Transaction : AggregateRoot
         var transaction = new Transaction
         {
             Id = TransactionId.New(),
+            Source = TransactionSource.Manual,
             OwnerId = account.OwnerId,
             AccountId = account.Id,
             Amount = new Money(amount, account.Currency).Amount,
@@ -95,9 +112,40 @@ public sealed class Transaction : AggregateRoot
         return transaction;
     }
 
+    /// <summary>A line of a statement as a transaction waiting for the import's step <paramref name="stepId"/>.</summary>
+    internal static Transaction Import(Account account, StatementImportId importId, StatementLine line, Guid stepId, DateTimeOffset now)
+    {
+        var currency = account.Currency ?? throw new AccountClosedException(account.Id);
+        return new Transaction
+        {
+            Id = TransactionId.New(),
+            Source = TransactionSource.Statement,
+            ImportId = importId,
+            OwnerId = account.OwnerId,
+            AccountId = account.Id,
+            Amount = new Money(line.Amount, currency).Amount,
+            Currency = currency,
+            BookedOn = line.BookedOn,
+            TransactedOn = line.TransactedOn,
+            BankReference = line.Reference,
+            Description = line.Description,
+            Title = line.Title,
+            CounterpartyAccount = line.CounterpartyAccount,
+            Counterparty = Counterparty.Of(line.Description),
+            Category = TransactionCategory.Other,
+            CategorySource = CategorySource.Automatic,
+            Status = TransactionStatus.Pending,
+            PendingStep = PostingStep.Record,
+            PendingStepId = stepId,
+            RecordedAt = now,
+            Version = 1
+        };
+    }
+
     /// <summary>Changes the transaction; <c>true</c> when the amount or date changed and Accounts has to apply it.</summary>
     public bool Change(decimal amount, DateOnly bookedOn, TransactionDescription description, TransactionNote? note)
     {
+        EnsureManual();
         EnsureChangeable();
         var newAmount = new Money(amount, Currency).Amount;
 
@@ -114,6 +162,13 @@ public sealed class Transaction : AggregateRoot
         BookedOn = bookedOn;
         StartStep(PostingStep.Change);
         return true;
+    }
+
+    /// <summary>Unlike <see cref="Change"/>, possible for every transaction in every status.</summary>
+    public void ChangeNote(TransactionNote? note)
+    {
+        Note = note;
+        Version++;
     }
 
     /// <summary>The user's choice, kept until the user changes it.</summary>
@@ -137,6 +192,7 @@ public sealed class Transaction : AggregateRoot
     /// </summary>
     public bool Delete()
     {
+        EnsureManual();
         if (Status == TransactionStatus.Rejected)
         {
             Status = TransactionStatus.Deleted;
@@ -147,6 +203,24 @@ public sealed class Transaction : AggregateRoot
         EnsureChangeable();
         StartStep(PostingStep.Delete);
         return true;
+    }
+
+    internal void StartRevertingImport(Guid stepId)
+    {
+        EnsureChangeable();
+        Status = TransactionStatus.Pending;
+        PendingStep = PostingStep.Delete;
+        PendingStepId = stepId;
+        Version++;
+    }
+
+    internal void DiscardRejectedImport()
+    {
+        if (Status == TransactionStatus.Rejected)
+        {
+            Status = TransactionStatus.Deleted;
+            Version++;
+        }
     }
 
     /// <summary>Accounts applied the step; an answer to another step is ignored.</summary>
@@ -208,6 +282,14 @@ public sealed class Transaction : AggregateRoot
     }
 
     private bool IsPending(Guid stepId) => Status == TransactionStatus.Pending && PendingStepId == stepId;
+
+    private void EnsureManual()
+    {
+        if (Source != TransactionSource.Manual)
+        {
+            throw new ImportedTransactionException(Id);
+        }
+    }
 
     private void EnsureChangeable()
     {

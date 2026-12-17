@@ -34,6 +34,7 @@ public static class DependencyInjection
         services.AddScoped<IUnitOfWork, OutboxUnitOfWork<AccountsDbContext>>();
         services.AddRebusMessaging(configuration, new MessagingEndpoint(Queue, ConnectionStringName));
         services.AddRebusHandler<PostTransactionMessageHandler>();
+        services.AddRebusHandler<PostStatementMessageHandler>();
         services.AddScoped<AccountReadService>();
         services.AddScoped<IAccountReadService>(provider => provider.GetRequiredService<AccountReadService>());
         services.AddScoped<INetWorthReadService>(provider => provider.GetRequiredService<AccountReadService>());

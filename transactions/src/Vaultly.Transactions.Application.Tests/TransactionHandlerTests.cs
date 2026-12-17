@@ -50,7 +50,10 @@ public sealed class TransactionHandlerTests
             .ReturnsAsync(() => _transaction);
         _transactions.Setup(x => x.GetAsync(It.IsAny<TransactionId>(), It.IsAny<CancellationToken>())).ReturnsAsync(() => _transaction);
         _unitOfWork = new Mock<IUnitOfWork>();
-        _categories = new AutomaticCategories(Mock.Of<ICounterpartyCategoryRepository>());
+        var decisions = new Mock<ICounterpartyCategoryReadService>();
+        decisions.Setup(x => x.GetOfOwnerAsync(It.IsAny<OwnerId>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new Dictionary<Counterparty, TransactionCategory>());
+        _categories = new AutomaticCategories(decisions.Object);
     }
 
     [Test]

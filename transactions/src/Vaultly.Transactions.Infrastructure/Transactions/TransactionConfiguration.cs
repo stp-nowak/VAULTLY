@@ -1,10 +1,12 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
+using Vaultly.Core;
 using Vaultly.Core.Amounts;
 using Vaultly.Core.Persistence;
 using Vaultly.Transactions.Domain.Accounts;
 using Vaultly.Transactions.Domain.Categories;
+using Vaultly.Transactions.Domain.StatementImports;
 using Vaultly.Transactions.Domain.Transactions;
 using Vaultly.Transactions.Infrastructure.Categories;
 
@@ -42,6 +44,21 @@ internal sealed class TransactionConfiguration : IEntityTypeConfiguration<Transa
             .HasConversion(description => description.Value, value => new TransactionDescription(value))
             .HasMaxLength(TransactionDescription.MaxLength)
             .IsRequired();
+        entity.Property(x => x.Source)
+            .HasConversion(new WireNameConverter<TransactionSource>())
+            .HasMaxLength(EnumMaxLength)
+            .IsRequired();
+        entity.Property(x => x.ImportId)
+            .HasConversion(id => id!.Value.Value, value => new StatementImportId(value));
+        entity.Property(x => x.BankReference)
+            .HasConversion(reference => reference!.Value, value => new BankReference(value))
+            .HasMaxLength(BankReference.MaxLength);
+        entity.Property(x => x.Title)
+            .HasConversion(title => title!.Value, value => TransactionTitle.From(value))
+            .HasMaxLength(TransactionTitle.MaxLength);
+        entity.Property(x => x.CounterpartyAccount)
+            .HasConversion(account => account!.Value, value => CounterpartyAccount.From(value))
+            .HasMaxLength(CounterpartyAccount.Length);
         entity.Property(x => x.Note)
             .HasConversion(note => note!.Value, value => TransactionNote.From(value))
             .HasMaxLength(TransactionNote.MaxLength);
@@ -70,6 +87,10 @@ internal sealed class TransactionConfiguration : IEntityTypeConfiguration<Transa
         entity.Property<long>(Sequence).UseIdentityAlwaysColumn();
         entity.HasIndex(nameof(Transaction.OwnerId), nameof(Transaction.BookedOn), Sequence);
         entity.HasIndex(x => x.AccountId);
+        entity.HasIndex(x => x.ImportId);
+        entity.HasIndex(x => new { x.AccountId, x.BankReference })
+            .IsUnique()
+            .HasFilter($"\"{nameof(Transaction.BankReference)}\" IS NOT NULL AND \"{nameof(Transaction.Status)}\" <> '{WireNames.Of(TransactionStatus.Deleted)}'");
         entity.HasIndex(x => new { x.OwnerId, x.Counterparty });
     }
 }

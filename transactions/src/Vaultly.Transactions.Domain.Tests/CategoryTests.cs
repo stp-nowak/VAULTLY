@@ -29,7 +29,7 @@ public sealed class CategoryTests
     [TestCase("Dinozaur", -30, TransactionCategory.Other)]
     [TestCase("Jan Testowy", -30, TransactionCategory.Other)]
     public void BuiltInRules_RecognizeWholeWords_AndPreferTheLongestPhrase(string description, decimal amount, TransactionCategory expected)
-        => Assert.That(BuiltInCategoryRules.Match(CounterpartyOf(description), amount), Is.EqualTo(expected));
+        => Assert.That(BuiltInCategoryRules.Match(new TransactionDescription(description), null, amount), Is.EqualTo(expected));
 
     [Test]
     public void BuiltInPhrases_AreSpelledLikeCounterparties_AndBelongToOneCategory()

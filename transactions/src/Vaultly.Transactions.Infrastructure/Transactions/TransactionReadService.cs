@@ -73,10 +73,13 @@ public sealed class TransactionReadService(TransactionsDbContext dbContext) : IT
         => new(
             transaction.Id.Value,
             transaction.AccountId.Value,
+            transaction.Source,
             transaction.Amount,
             transaction.Currency.Code,
             transaction.BookedOn,
+            transaction.TransactedOn,
             transaction.Description.Value,
+            transaction.Title?.Value,
             transaction.Note?.Value,
             transaction.Category,
             transaction.CategorySource,
